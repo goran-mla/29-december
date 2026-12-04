@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Urejevalnik šifriranega vabila (lokalno)</title>
+  <style>
+    :root {
+      --bg: #faf8f4;
+      --card: #ffffff;
+      --ink: #161614;
+      --soft: #56534c;
+      --border: #e5dfd4;
+      --accent: #9a7b4f;
+      --accent-dark: #7d623c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1.25rem 4rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 780px; margin: 0 auto; }
+    h1 { font-family: Georgia, serif; font-weight: 400; margin: 0 0 0.4rem; }
+    .sub { color: var(--soft); margin: 0 0 1.75rem; font-size: 0.92rem; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1.4rem 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    .panel h2 { font-family: Georgia, serif; font-weight: 400; font-size: 1.3rem; margin: 0 0 0.85rem; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.9rem; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-bottom: 0.35rem; }
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 0.65rem 0.75rem;
+      border: 1px solid #d4cbbd;
+      border-radius: 3px;
+      font: inherit;
+      background: #fff;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .btn {
+      padding: 0.72rem 1.2rem;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      border-radius: 3px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink);
+      border-color: #d4cbbd;
+    }
+    .btn-ghost:hover { background: #f3efe8; }
+    .status { font-size: 0.86rem; margin-top: 0.75rem; color: var(--soft); }
+    .status.ok { color: #2d5a3d; }
+    .status.err { color: #a6463c; }
+    .card-box { border: 1px solid var(--border); padding: 1rem; border-radius: 3px; margin-bottom: 1rem; background: #fcfbf9; }
+    .preview-media { margin-top: 0.65rem; }
+    .preview-media img { max-height: 150px; border-radius: 3px; border: 1px solid var(--border); }
+    .preview-media audio, .preview-media video { width: 100%; max-height: 180px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Lokalni urejevalnik vabila</h1>
+    <p class="sub">
+      Vse deluje 100 % lokalno v brskalniku. Naloži obstoječo datoteko <code>docs/vault.json</code>, uredi voščili in po želji dodaj fotko, avdio ali kratek video, nato prenesi novo šifrirano datoteko <code>vault.json</code> in jo zamenjaj v mapi <code>docs/</code> na GitHubu.
+    </p>
+
+    <div class="panel">
+      <h2>1. Odkleni obstoječi vault.json</h2>
+      <div class="row">
+        <div>
+          <label for="vault-file">Izberi datoteko vault.json</label>
+          <input id="vault-file" type="file" accept=".json,application/json">
+        </div>
+        <div>
+          <label for="code1">Dostopna koda (Layer 1 — s kartice)</label>
+          <input id="code1" type="text" placeholder="Vpiši dostopno kodo">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="code2">Skrivna koda za lokacije (Layer 2 — za v avto)</label>
+          <input id="code2" type="text" placeholder="Vpiši skrivno kodo">
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button id="load-btn" class="btn" type="button">Odkleni za urejanje</button>
+        </div>
+      </div>
+      <div id="load-status" class="status"></div>
+    </div>
+
+    <div id="editor-area" hidden>
+      <div class="panel">
+        <h2>2. Uvodno besedilo</h2>
+        <label for="hero-title">Naslov</label>
+        <input id="hero-title" type="text" style="margin-bottom:0.8rem;">
+        <label for="hero-message">Sporočilo</label>
+        <textarea id="hero-message" style="margin-bottom:0.8rem;"></textarea>
+        <label for="hero-subnote">Podnapis (ležeče)</label>
+        <input id="hero-subnote" type="text">
+      </div>
+
+      <div class="panel">
+        <h2>3. Voščilnici otrok (+ opcijska fotka / avdio / video)</h2>
+        <p class="sub" style="margin-bottom:1rem;">
+          Priporočilo za datoteke: fotografije do ~2 MB (samodejno se zmanjšajo na lepo ločljivost), avdio/video pa raje krajši (do ~10 MB), da se stran hitro odpre na telefonu.
+        </p>
+        <div id="greetings-editor"></div>
+      </div>
+
+      <div class="panel">
+        <h2>4. Shrani novo šifrirano datoteko vault.json</h2>
+        <div class="actions">
+          <button id="export-btn" class="btn" type="button">Šifriraj in prenesi vault.json</button>
+          <span id="export-status" class="status" style="margin:0;"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const ITERATIONS = 200000;
+    let rawVault = null;
+    let decryptedInv = null;
+    let decryptedSec = null;
+
+    function b64ToBytes(b64) {
+      const bin = atob(b64);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    function bytesToB64(bytes) {
+      let bin = "";
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + chunk));
+      }
+      return btoa(bin);
+    }
+
+    async function deriveKey(code, salt, iterations, usage) {
+      const enc = new TextEncoder();
+      const km = await crypto.subtle.importKey("raw", enc.encode(code.trim().toLowerCase()), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+        km,
+        { name: "AES-GCM", length: 256 },
+        false,
+        [usage]
+      );
+    }
+
+    async function decryptBlob(blob, code) {
+      const key = await deriveKey(code, b64ToBytes(blob.salt), blob.iter || ITERATIONS, "decrypt");
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64ToBytes(blob.iv) }, key, b64ToBytes(blob.ct));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    async function encryptJson(obj, code) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const key = await deriveKey(code, salt, ITERATIONS, "encrypt");
+      const plain = new TextEncoder().encode(JSON.stringify(obj));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
+      return {
+        alg: "AES-256-GCM",
+        kdf: "PBKDF2-SHA256",
+        iter: ITERATIONS,
+        salt: bytesToB64(salt),
+        iv: bytesToB64(iv),
+        ct: bytesToB64(ct),
+      };
+    }
+
+    function compressImage(file, maxDim = 1400, quality = 0.84) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let { width, height } = img;
+          if (width > maxDim || height > maxDim) {
+            const scale = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const c = document.createElement("canvas");
+          c.width = width;
+          c.height = height;
+          c.getContext("2d").drawImage(img, 0, 0, width, height);
+          resolve(c.toDataURL("image/jpeg", quality));
+        };
+        img.onerror = reject;
+        img.src = url;
+      });
+    }
+
+    function readAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(r.result);
+        r.onerror = reject;
+        r.readAsDataURL(file);
+      });
+    }
+
+    function renderGreetingsEditor() {
+      const container = document.getElementById("greetings-editor");
+      container.innerHTML = "";
+      decryptedInv.greetings.forEach((g, idx) => {
+        const box = document.createElement("div");
+        box.className = "card-box";
+        box.innerHTML = `
+          <div class="row">
+            <div>
+              <label>Ime</label>
+              <input type="text" data-field="name" value="${g.name.replace(/"/g, "&quot;")}">
+            </div>
+            <div>
+              <label>Podpis</label>
+              <input type="text" data-field="signature" value="${(g.signature || "").replace(/"/g, "&quot;")}">
+            </div>
+          </div>
+          <label>Voščilo</label>
+          <textarea data-field="message">${g.message}</textarea>
+          <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
+            <label style="margin:0;">Dodaj fotko / avdio / video:
+              <input type="file" accept="image/*,audio/*,video/*" data-media-idx="${idx}" style="margin-left:0.4rem;">
+            </label>
+            <button type="button" class="btn btn-ghost" data-clear-idx="${idx}" ${g.media ? "" : "hidden"}>Odstrani prilogo</button>
+          </div>
+          <div class="preview-media" data-preview-idx="${idx}"></div>
+        `;
+
+        box.querySelector('[data-field="name"]').addEventListener("input", (e) => {
+          g.name = e.target.value;
+          g.initial = g.name.trim().charAt(0).toUpperCase() || g.initial;
+        });
+        box.querySelector('[data-field="signature"]').addEventListener("input", (e) => { g.signature = e.target.value; });
+        box.querySelector('[data-field="message"]').addEventListener("input", (e) => { g.message = e.target.value; });
+
+        const previewEl = box.querySelector(`[data-preview-idx="${idx}"]`);
+        const clearBtn = box.querySelector(`[data-clear-idx="${idx}"]`);
+
+        function refreshPreview() {
+          previewEl.innerHTML = "";
+          clearBtn.hidden = !g.media;
+          if (!g.media) return;
+          if (g.media.kind === "image") {
+            previewEl.innerHTML = `<img src="${g.media.dataUrl}" alt="">`;
+          } else if (g.media.kind === "audio") {
+            previewEl.innerHTML = `<audio controls src="${g.media.dataUrl}"></audio>`;
+          } else if (g.media.kind === "video") {
+            previewEl.innerHTML = `<video controls playsinline src="${g.media.dataUrl}"></video>`;
+          }
+        }
+        refreshPreview();
+
+        box.querySelector(`[data-media-idx="${idx}"]`).addEventListener("change", async (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          if (file.type.startsWith("image/")) {
+            const dataUrl = await compressImage(file);
+            g.media = { kind: "image", mime: "image/jpeg", dataUrl };
+          } else if (file.type.startsWith("audio/")) {
+            const dataUrl = await readAsDataUrl(file);
+            g.media = { kind: "audio", mime: file.type, dataUrl };
+          } else if (file.type.startsWith("video/")) {
+            const dataUrl = await readAsDataUrl(file);
+            g.media = { kind: "video", mime: file.type, dataUrl };
+          }
+          refreshPreview();
+        });
+
+        clearBtn.addEventListener("click", () => {
+          delete g.media;
+          refreshPreview();
+        });
+
+        container.appendChild(box);
+      });
+    }
+
+    document.getElementById("load-btn").addEventListener("click", async () => {
+      const status = document.getElementById("load-status");
+      status.className = "status";
+      const file = document.getElementById("vault-file").files[0];
+      const code1 = document.getElementById("code1").value;
+      const code2 = document.getElementById("code2").value;
+      if (!file || !code1.trim()) {
+        status.className = "status err";
+        status.textContent = "Izberi datoteko vault.json in vpiši vsaj dostopno kodo (Layer 1).";
+        return;
+      }
+      try {
+        rawVault = JSON.parse(await file.text());
+        decryptedInv = await decryptBlob(rawVault.invitation, code1);
+        decryptedSec = code2.trim() ? await decryptBlob(rawVault.secrets, code2) : null;
+
+        document.getElementById("hero-title").value = decryptedInv.hero.title;
+        document.getElementById("hero-message").value = decryptedInv.hero.message;
+        document.getElementById("hero-subnote").value = decryptedInv.hero.subnote || "";
+        renderGreetingsEditor();
+        document.getElementById("editor-area").hidden = false;
+        status.className = "status ok";
+        status.textContent = "Odklenjeno! Spodaj lahko urediš besedila in priloge.";
+      } catch (err) {
+        status.className = "status err";
+        status.textContent = "Napaka pri odklepanju — preveri kodi in datoteko.";
+      }
+    });
+
+    document.getElementById("export-btn").addEventListener("click", async () => {
+      const status = document.getElementById("export-status");
+      const code1 = document.getElementById("code1").value;
+      const code2 = document.getElementById("code2").value;
+      decryptedInv.hero.title = document.getElementById("hero-title").value;
+      decryptedInv.hero.message = document.getElementById("hero-message").value;
+      decryptedInv.hero.subnote = document.getElementById("hero-subnote").value;
+
+      status.className = "status";
+      status.textContent = "Šifriram ...";
+      try {
+        const newVault = {
+          v: 1,
+          invitation: await encryptJson(decryptedInv, code1),
+          secrets: decryptedSec && code2.trim() ? await encryptJson(decryptedSec, code2) : rawVault.secrets,
+        };
+        const blob = new Blob([JSON.stringify(newVault, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "vault.json";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        status.className = "status ok";
+        status.textContent = "Preneseno! Zamenjaj docs/vault.json na GitHubu.";
+      } catch (err) {
+        status.className = "status err";
+        status.textContent = "Šifriranje ni uspelo: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>

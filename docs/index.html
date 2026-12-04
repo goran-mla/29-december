@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+  <meta name="description" content="Zasebno vabilo — 29. december">
+  <meta name="theme-color" content="#141412">
+  <title>29. december · Zasebno vabilo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="is-locked">
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- LAYER 1: PRIVATE LOCK SCREEN (Zero personal data in HTML) -->
+  <section id="lock-screen" class="lock-screen" aria-label="Dostop do zasebnega vabila">
+    <div class="lock-frame">
+      <div class="lock-ornament" aria-hidden="true">
+        <span class="ornament-line"></span>
+        <span class="ornament-diamond"></span>
+        <span class="ornament-line"></span>
+      </div>
+      <p class="lock-kicker">29. DECEMBER · ZASEBNO VABILO</p>
+      <h1 class="lock-title">Nekaj lepega te čaka.</h1>
+      <p class="lock-subtitle">Vpiši dostopno kodo s kartice, da odpreš svoje vabilo.</p>
+
+      <form id="unlock-form" class="lock-form" autocomplete="off">
+        <label class="sr-only" for="access-code">Dostopna koda</label>
+        <input
+          id="access-code"
+          name="access-code"
+          type="text"
+          inputmode="text"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="Dostopna koda"
+          required
+          aria-describedby="lock-error"
+        >
+        <button id="unlock-btn" type="submit" class="btn-primary">
+          <span class="btn-label">Odpri vabilo</span>
+        </button>
+        <p id="lock-error" class="form-error" role="alert" aria-live="polite"></p>
+      </form>
+
+      <p class="lock-footnote">Vsebina je lokalno šifrirana in vidna samo s kodo.</p>
+    </div>
+  </section>
+
+  <!-- UNLOCKED BOUTIQUE INVITATION (Rendered exclusively after AES-256-GCM decryption) -->
+  <main id="invitation-view" class="invitation-view" hidden>
+    <header class="top-bar">
+      <span id="top-date" class="top-date"></span>
+      <button id="relock-btn" type="button" class="text-action" title="Zakleni stran na tej napravi">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        <span>Zakleni</span>
+      </button>
+    </header>
+
+    <article class="sheet">
+      <!-- HERO -->
+      <section class="hero reveal">
+        <p id="hero-kicker" class="kicker"></p>
+        <h1 id="hero-title" class="hero-title"></h1>
+        <div class="hairline-accent" aria-hidden="true"></div>
+        <p id="hero-message" class="hero-message"></p>
+        <p id="hero-subnote" class="hero-subnote"></p>
+      </section>
+
+      <!-- COUNTDOWN -->
+      <section class="countdown-section reveal" aria-label="Odštevalnik do odhoda">
+        <div id="countdown-grid" class="countdown-grid">
+          <div class="cd-unit">
+            <span id="cd-days" class="cd-value">00</span>
+            <span class="cd-label">dni</span>
+          </div>
+          <div class="cd-unit">
+            <span id="cd-hours" class="cd-value">00</span>
+            <span class="cd-label">ur</span>
+          </div>
+          <div class="cd-unit">
+            <span id="cd-mins" class="cd-value">00</span>
+            <span class="cd-label">minut</span>
+          </div>
+          <div class="cd-unit">
+            <span id="cd-secs" class="cd-value">00</span>
+            <span class="cd-label">sekund</span>
+          </div>
+        </div>
+        <p id="countdown-caption" class="countdown-caption"></p>
+      </section>
+
+      <hr class="section-divider">
+
+      <!-- KIDS BIRTHDAY GREETINGS -->
+      <section class="section reveal" aria-labelledby="greetings-heading">
+        <div class="section-head">
+          <p id="greetings-kicker" class="kicker"></p>
+          <h2 id="greetings-heading" class="section-title"></h2>
+          <p id="greetings-subtitle" class="section-subtitle"></p>
+        </div>
+        <div id="greetings-grid" class="greetings-grid"></div>
+      </section>
+
+      <hr class="section-divider">
+
+      <!-- MYSTERY TIMELINE (0% SPOILERS) -->
+      <section class="section reveal" aria-labelledby="timeline-heading">
+        <div class="section-head">
+          <p id="timeline-kicker" class="kicker"></p>
+          <h2 id="timeline-heading" class="section-title"></h2>
+          <p id="timeline-subtitle" class="section-subtitle"></p>
+        </div>
+        <ol id="timeline-list" class="timeline-list"></ol>
+      </section>
+
+      <hr class="section-divider">
+
+      <!-- INTERACTIVE PACKING CHECKLIST -->
+      <section class="section reveal" aria-labelledby="packing-heading">
+        <div class="section-head">
+          <p id="packing-kicker" class="kicker"></p>
+          <h2 id="packing-heading" class="section-title"></h2>
+          <p id="packing-subtitle" class="section-subtitle"></p>
+        </div>
+
+        <div class="packing-progress-wrap">
+          <div class="packing-progress-meta">
+            <span id="packing-progress-label">0 / 0 pripravljeno</span>
+            <button id="packing-reset-btn" type="button" class="text-action subtle">Počisti kljukice</button>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div id="packing-progress-bar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div id="packing-groups" class="packing-groups"></div>
+      </section>
+
+      <hr class="section-divider">
+
+      <!-- LAYER 2: SECRET REVEAL MODULE (Separately AES-256-GCM Encrypted) -->
+      <section class="section reveal" aria-labelledby="secret-heading">
+        <div class="secret-vault" id="secret-vault-box">
+          <div id="secret-locked">
+            <div class="secret-lock-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <p class="kicker">ZAKLENJENI DEL · ZA V AVTO</p>
+            <h2 id="secret-heading" class="section-title secret-title">Skrite lokacije</h2>
+            <p class="secret-copy">
+              Točni kraji in zemljevid so šifrirani z ločeno kodo. Odklenila jih bova šele 29. decembra na poti, ko ti povem skrivno geslo.
+            </p>
+            <form id="secret-form" class="secret-form" autocomplete="off">
+              <label class="sr-only" for="secret-code">Skrivna koda za lokacije</label>
+              <input
+                id="secret-code"
+                type="text"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="Koda za razkritje"
+                required
+              >
+              <button id="secret-btn" type="submit" class="btn-secondary">Odkleni lokacije</button>
+            </form>
+            <p id="secret-error" class="form-error" role="alert" aria-live="polite"></p>
+          </div>
+
+          <div id="secret-unlocked" hidden>
+            <p class="kicker">RAZKRITO · TVOJ CELOTEN IZLET</p>
+            <h2 class="section-title secret-title">Kam greva</h2>
+            <p id="secret-intro" class="secret-copy"></p>
+            <div id="secret-stops" class="secret-stops"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FOOTER SIGNATURE -->
+      <footer class="sheet-footer reveal">
+        <div class="hairline-accent" aria-hidden="true"></div>
+        <p id="footer-closing" class="footer-closing"></p>
+        <p id="footer-signature" class="footer-signature"></p>
+      </footer>
+    </article>
+  </main>
+
+  <!-- LIGHTBOX FOR PHOTOS -->
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Povečana fotografija">
+    <button id="lightbox-close" type="button" class="lightbox-close" aria-label="Zapri">&times;</button>
+    <img id="lightbox-img" src="" alt="">
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
