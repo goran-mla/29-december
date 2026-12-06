@@ -1171,56 +1171,236 @@ body::before {
 }
 
 /* =========================================================
-   YEAR 37 EDITORIAL CHRONICLE
+   YEAR 37 EDITORIAL CAROUSEL & CONTACT SHEET
    ========================================================= */
 
-.year37-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.35rem;
+.gallery-head-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
 }
 
-.month-card {
+.gallery-view-btn {
+  flex-shrink: 0;
+  margin-bottom: 0.2rem;
+}
+
+.gallery-carousel-wrap {
+  position: relative;
+}
+
+.gallery-carousel {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0.25rem 0 0.75rem;
+  outline: none;
+}
+
+.gallery-carousel::-webkit-scrollbar {
+  display: none;
+}
+
+.gallery-slide {
+  flex: 0 0 min(86%, 540px);
+  scroll-snap-align: center;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-card);
-  padding: 1.25rem;
+  padding: 0.9rem;
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+  transition: border-color 0.25s ease;
 }
 
-.month-head {
+.gallery-slide:hover {
+  border-color: var(--border-strong);
+}
+
+/* Fine-art mat frame handles both portrait & landscape cleanly with zero cropping */
+.gallery-mat {
+  width: 100%;
+  aspect-ratio: 4 / 3.8;
+  background: var(--bg-stone);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.gallery-mat img {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 1px;
+  box-shadow: 0 6px 20px rgba(22, 22, 20, 0.08);
+  cursor: zoom-in;
+  animation: fadeInMedia 0.45s ease;
+}
+
+.gallery-slide-meta {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.55rem;
+  gap: 0.75rem;
+  padding: 0 0.2rem;
 }
 
-.month-index {
+.gallery-slide-num {
   font-size: 0.66rem;
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--accent);
+  font-variant-numeric: tabular-nums;
 }
 
-.month-name {
-  margin: 0;
+.gallery-slide-label {
   font-family: var(--font-serif);
-  font-size: 1.35rem;
-  font-weight: 400;
   font-style: italic;
-  color: var(--ink);
+  font-size: 1.08rem;
+  color: var(--ink-muted);
 }
 
-.month-caption {
+.gallery-slide-caption {
   margin: 0;
-  font-size: 0.9rem;
+  padding: 0 0.2rem 0.2rem;
+  font-size: 0.92rem;
   font-weight: 300;
-  line-height: 1.7;
+  line-height: 1.65;
   color: var(--ink-soft);
+}
+
+.gallery-controls {
+  margin-top: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.gallery-counter-group {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.gallery-counter {
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.gallery-progress-track {
+  flex: 1;
+  height: 1.5px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.gallery-progress-fill {
+  height: 100%;
+  width: 4%;
+  background: var(--accent);
+  transition: width 0.25s var(--ease-out);
+}
+
+.gallery-arrows {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.gallery-arrow-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-card);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.gallery-arrow-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+.gallery-arrow-btn:active {
+  transform: scale(0.95);
+}
+
+.gallery-arrow-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Compact 3-Column Contact Sheet Grid */
+.contact-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+}
+
+.contact-thumb {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-stone);
+  overflow: hidden;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.contact-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s var(--ease-out);
+  animation: fadeInMedia 0.4s ease;
+}
+
+.contact-thumb:hover img {
+  transform: scale(1.03);
+}
+
+.contact-thumb-num {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  background: rgba(20, 20, 18, 0.62);
+  color: var(--ink-ivory);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  border-radius: 2px;
+  pointer-events: none;
 }
 
 /* FAMILY MOMENTS STRIP */
@@ -1453,34 +1633,51 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(20, 20, 18, 0.93);
+  background: rgba(20, 20, 18, 0.95);
   display: grid;
   place-items: center;
-  padding: 2rem;
+  padding: 3.5rem 3.5rem 2.25rem;
+}
+
+.lightbox-counter {
+  position: fixed;
+  top: 1.45rem;
+  left: 1.5rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  color: var(--ink-ivory-soft);
+  font-variant-numeric: tabular-nums;
 }
 
 .lightbox-figure {
   margin: 0;
   text-align: center;
+  max-width: 100%;
 }
 
 .lightbox img {
-  max-width: min(92vw, 940px);
-  max-height: 82vh;
+  max-width: min(88vw, 940px);
+  max-height: 78vh;
   object-fit: contain;
   border-radius: var(--radius-sm);
+  display: block;
+  margin: 0 auto;
 }
 
 .lightbox-caption {
-  margin-top: 0.9rem;
-  font-size: 0.88rem;
+  margin-top: 0.95rem;
+  max-width: 54ch;
+  margin-left: auto;
+  margin-right: auto;
+  font-size: 0.9rem;
+  font-weight: 300;
   color: var(--ink-ivory-soft);
 }
 
 .lightbox-close {
   position: fixed;
-  top: 1.25rem;
-  right: 1.5rem;
+  top: 1.1rem;
+  right: 1.4rem;
   background: none;
   border: 0;
   color: var(--ink-ivory);
@@ -1488,6 +1685,31 @@ body::before {
   line-height: 1;
   cursor: pointer;
 }
+
+.lightbox-nav {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(250, 248, 244, 0.25);
+  background: rgba(20, 20, 18, 0.55);
+  color: var(--ink-ivory);
+  font-size: 1.1rem;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.lightbox-nav:hover {
+  border-color: var(--accent);
+  background: rgba(154, 123, 79, 0.28);
+}
+
+.lightbox-prev { left: 1rem; }
+.lightbox-next { right: 1rem; }
 
 /* RESPONSIVE */
 @media (max-width: 680px) {
@@ -1548,10 +1770,38 @@ body::before {
   }
 
   .greetings-grid,
-  .year37-grid,
   .family-grid {
     grid-template-columns: 1fr;
   }
+
+  .gallery-slide {
+    flex: 0 0 88%;
+    scroll-snap-align: start;
+    padding: 0.75rem;
+  }
+
+  .gallery-mat {
+    aspect-ratio: 4 / 4.2;
+    padding: 0.45rem;
+  }
+
+  .contact-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.45rem;
+  }
+
+  .lightbox {
+    padding: 3.5rem 1rem 2rem;
+  }
+
+  .lightbox-nav {
+    top: auto;
+    bottom: 1.25rem;
+    transform: none;
+  }
+
+  .lightbox-prev { left: calc(50% - 56px); }
+  .lightbox-next { right: calc(50% - 56px); }
 
   .greeting-closed {
     min-height: 185px;

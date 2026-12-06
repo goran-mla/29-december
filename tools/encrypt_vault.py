@@ -107,7 +107,8 @@ def process_media_refs(invitation: dict, base_dir: Path, media_key: bytes, media
 
     year37 = invitation.get("year37")
     if isinstance(year37, dict):
-        for idx, m in enumerate(year37.get("months", [])):
+        entries = year37.get("items") if isinstance(year37.get("items"), list) else year37.get("months", [])
+        for idx, m in enumerate(entries):
             maybe_encrypt(m, f"y-{idx + 1:02d}")
 
     for idx, f in enumerate(invitation.get("familyPhotos", [])):

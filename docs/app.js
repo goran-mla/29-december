@@ -67,6 +67,13 @@
     year37Kicker: document.getElementById("year37-kicker"),
     year37Heading: document.getElementById("year37-heading"),
     year37Subtitle: document.getElementById("year37-subtitle"),
+    year37ViewToggle: document.getElementById("year37-view-toggle"),
+    year37CarouselWrap: document.getElementById("year37-carousel-wrap"),
+    year37Carousel: document.getElementById("year37-carousel"),
+    year37Counter: document.getElementById("year37-counter"),
+    year37ProgressFill: document.getElementById("year37-progress-fill"),
+    year37Prev: document.getElementById("year37-prev"),
+    year37Next: document.getElementById("year37-next"),
     year37Grid: document.getElementById("year37-grid"),
     familyWrap: document.getElementById("family-section-wrap"),
     familyKicker: document.getElementById("family-kicker"),
@@ -90,9 +97,12 @@
     hostBarButtons: document.getElementById("host-bar-buttons"),
     hostExitBtn: document.getElementById("host-exit-btn"),
     lightbox: document.getElementById("lightbox"),
+    lightboxCounter: document.getElementById("lightbox-counter"),
     lightboxImg: document.getElementById("lightbox-img"),
     lightboxCaption: document.getElementById("lightbox-caption"),
     lightboxClose: document.getElementById("lightbox-close"),
+    lightboxPrev: document.getElementById("lightbox-prev"),
+    lightboxNext: document.getElementById("lightbox-next"),
     confettiCanvas: document.getElementById("confetti-canvas"),
   };
 
@@ -794,43 +804,262 @@
   }
 
   /* -------------------------------------------------------
-     Render Year 37 Chronicle & Optional Family Strip
+     Render Year 37 Editorial Carousel + Contact Sheet
      ------------------------------------------------------- */
+  function formatYear37Caption(item) {
+    const label = (item.label || item.month || "").trim();
+    const caption = (item.caption || "").trim();
+    if (label && caption) return `${label} — ${caption}`;
+    return caption || label || "";
+  }
+
   function renderYear37(data) {
     const y = data.year37;
-    const activeMonths = y && y.enabled !== false
-      ? (y.months || []).filter((m) => (m.caption && m.caption.trim()) || m.media)
-      : [];
+    const rawList = y && y.enabled !== false ? (y.items || y.months || []) : [];
+    const items = rawList.filter((m) => (m.caption && m.caption.trim()) || m.media);
 
-    if (!activeMonths.length) {
+    if (!items.length) {
       els.year37Wrap.hidden = true;
       els.navYear37.hidden = true;
       return;
     }
 
+    const total = items.length;
+    const pad2 = (n) => String(n).padStart(2, "0");
+
     els.year37Wrap.hidden = false;
     els.navYear37.hidden = false;
-    els.year37Kicker.textContent = y.kicker || "KRONIKA";
-    els.year37Heading.textContent = y.title || "Leto 37";
+    els.year37Kicker.textContent = y.kicker || "PREGLED LETA";
+    els.year37Heading.textContent = y.title || "Tvoje leto 37";
     els.year37Subtitle.textContent = y.subtitle || "";
-    els.year37Grid.innerHTML = "";
 
-    activeMonths.forEach((m, idx) => {
-      const card = document.createElement("article");
-      card.className = "month-card";
-      card.innerHTML = `
-        <div class="month-head">
-          <h3 class="month-name">${escapeHtml(m.month)}</h3>
-          <span class="month-index">${String(m.num || idx + 1).padStart(2, "0")} / 12</span>
+    els.year37Carousel.innerHTML = "";
+    els.year37Grid.innerHTML = "";
+    els.year37CarouselWrap.hidden = false;
+    els.year37Grid.hidden = true;
+    els.year37ViewToggle.hidden = total <= 1;
+    els.year37ViewToggle.textContent = `Prikaži vse (${total})`;
+
+    const slideElements = [];
+    const hydratedSlides = new Set();
+
+    items.forEach((item, idx) => {
+      const label = (item.label || item.month || "").trim();
+      const caption = (item.caption || "").trim();
+
+      const slide = document.createElement("article");
+      slide.className = "gallery-slide";
+      slide.dataset.idx = String(idx);
+      slide.innerHTML = `
+        ${item.media ? `<div class="gallery-mat"><span class="media-loading">Nalagam ...</span></div>` : ""}
+        <div class="gallery-slide-meta">
+          <span class="gallery-slide-num">${pad2(idx + 1)} / ${pad2(total)}</span>
+          ${label ? `<span class="gallery-slide-label">${escapeHtml(label)}</span>` : ""}
         </div>
-        ${m.media ? `<div class="media-slot ratio-4-3"></div>` : ""}
-        ${m.caption ? `<p class="month-caption">${escapeHtml(m.caption)}</p>` : ""}
+        ${caption ? `<p class="gallery-slide-caption">${escapeHtml(caption)}</p>` : ""}
       `;
-      if (m.media) {
-        observeMediaSlot(card.querySelector(".media-slot"), m.media, `${m.month} — ${m.caption || ""}`);
-      }
-      els.year37Grid.appendChild(card);
+      els.year37Carousel.appendChild(slide);
+      slideElements.push(slide);
     });
+
+    async function hydrateSlide(i) {
+      if (i < 0 || i >= total || hydratedSlides.has(i)) return;
+      const item = items[i];
+      if (!item || !item.media) return;
+      const mat = slideElements[i]?.querySelector(".gallery-mat");
+      if (!mat) return;
+      hydratedSlides.add(i);
+      try {
+        const url = await resolveMediaUrl(item.media);
+        if (!url) {
+          mat.hidden = true;
+          return;
+        }
+        mat.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = formatYear37Caption(item) || `Utrinek ${i + 1}`;
+        img.addEventListener("click", () => openGalleryLightbox(items, i));
+        mat.appendChild(img);
+      } catch {
+        mat.innerHTML = `<span class="media-loading">Fotografije ni bilo mogoče naložiti.</span>`;
+      }
+    }
+
+    function preloadAround(idx) {
+      for (let i = idx - 1; i <= idx + 2; i++) {
+        hydrateSlide(i);
+      }
+    }
+
+    let currentIdx = 0;
+    let scrollRaf = null;
+    let carouselPrimed = false;
+
+    function updateControls(idx) {
+      currentIdx = Math.max(0, Math.min(total - 1, idx));
+      els.year37Counter.textContent = `${pad2(currentIdx + 1)} / ${pad2(total)}`;
+      const pct = total > 1 ? ((currentIdx + 1) / total) * 100 : 100;
+      els.year37ProgressFill.style.width = `${pct}%`;
+      els.year37Prev.disabled = currentIdx <= 0;
+      els.year37Next.disabled = currentIdx >= total - 1;
+      if (carouselPrimed) preloadAround(currentIdx);
+    }
+
+    function detectClosestSlide() {
+      const carousel = els.year37Carousel;
+      if (!slideElements.length) return 0;
+      if (carousel.scrollLeft <= 4) return 0;
+      if (carousel.scrollLeft + carousel.clientWidth >= carousel.scrollWidth - 4) return total - 1;
+
+      const isMobile = window.innerWidth <= 680;
+      const target = isMobile
+        ? carousel.scrollLeft
+        : carousel.scrollLeft + carousel.clientWidth / 2;
+
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < slideElements.length; i++) {
+        const s = slideElements[i];
+        const pos = isMobile ? s.offsetLeft : s.offsetLeft + s.offsetWidth / 2;
+        const d = Math.abs(pos - target);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    function scrollToSlide(idx) {
+      const clamped = Math.max(0, Math.min(total - 1, idx));
+      const slide = slideElements[clamped];
+      if (!slide) return;
+      const carousel = els.year37Carousel;
+      const isMobile = window.innerWidth <= 680;
+      const targetLeft = isMobile
+        ? slide.offsetLeft
+        : slide.offsetLeft - (carousel.clientWidth - slide.offsetWidth) / 2;
+      carouselPrimed = true;
+      updateControls(clamped);
+      carousel.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+    }
+
+    els.year37Carousel.onscroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = null;
+        carouselPrimed = true;
+        updateControls(detectClosestSlide());
+      });
+    };
+
+    els.year37Carousel.onkeydown = (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        scrollToSlide(currentIdx + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        scrollToSlide(currentIdx - 1);
+      }
+    };
+
+    els.year37Prev.onclick = () => scrollToSlide(currentIdx - 1);
+    els.year37Next.onclick = () => scrollToSlide(currentIdx + 1);
+
+    updateControls(0);
+
+    // Trigger initial slide decryption as soon as user approaches the Year 37 section
+    if ("IntersectionObserver" in window) {
+      const secObs = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            secObs.disconnect();
+            carouselPrimed = true;
+            preloadAround(currentIdx);
+          }
+        },
+        { rootMargin: "350px" }
+      );
+      secObs.observe(els.year37Wrap);
+    } else {
+      carouselPrimed = true;
+      preloadAround(0);
+    }
+
+    // Contact-sheet grid toggle (lazy-built on first click)
+    let isGridView = false;
+    let gridBuilt = false;
+
+    function buildContactGrid() {
+      if (gridBuilt) return;
+      gridBuilt = true;
+      els.year37Grid.innerHTML = "";
+
+      const thumbObserver =
+        "IntersectionObserver" in window
+          ? new IntersectionObserver(
+              (entries) => {
+                entries.forEach((entry) => {
+                  if (!entry.isIntersecting) return;
+                  const btn = entry.target;
+                  thumbObserver.unobserve(btn);
+                  hydrateThumb(btn, Number(btn.dataset.idx));
+                });
+              },
+              { rootMargin: "260px" }
+            )
+          : null;
+
+      async function hydrateThumb(btn, idx) {
+        const item = items[idx];
+        if (!item || !item.media || btn.dataset.loaded === "1") return;
+        btn.dataset.loaded = "1";
+        try {
+          const url = await resolveMediaUrl(item.media);
+          if (!url) return;
+          const img = document.createElement("img");
+          img.src = url;
+          img.alt = formatYear37Caption(item) || `Utrinek ${idx + 1}`;
+          const loader = btn.querySelector(".media-loading");
+          if (loader) loader.remove();
+          btn.insertBefore(img, btn.firstChild);
+        } catch {
+          // leave subtle placeholder
+        }
+      }
+
+      items.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "contact-thumb";
+        btn.dataset.idx = String(idx);
+        btn.setAttribute("aria-label", `Odpri fotografijo ${idx + 1} od ${total}`);
+        btn.innerHTML = `
+          <span class="media-loading">···</span>
+          <span class="contact-thumb-num">${pad2(idx + 1)}</span>
+        `;
+        btn.addEventListener("click", () => openGalleryLightbox(items, idx));
+        els.year37Grid.appendChild(btn);
+
+        if (thumbObserver) thumbObserver.observe(btn);
+        else hydrateThumb(btn, idx);
+      });
+    }
+
+    els.year37ViewToggle.onclick = () => {
+      isGridView = !isGridView;
+      if (isGridView) {
+        buildContactGrid();
+        els.year37CarouselWrap.hidden = true;
+        els.year37Grid.hidden = false;
+        els.year37ViewToggle.textContent = "Nazaj na drsnik";
+      } else {
+        els.year37Grid.hidden = true;
+        els.year37CarouselWrap.hidden = false;
+        els.year37ViewToggle.textContent = `Prikaži vse (${total})`;
+      }
+    };
   }
 
   function renderFamilyPhotos(data) {
@@ -1157,25 +1386,127 @@
     window.location.reload();
   });
 
-  function openLightbox(src, caption) {
-    els.lightboxImg.src = src;
-    els.lightboxImg.alt = caption;
-    els.lightboxCaption.textContent = caption;
-    els.lightbox.hidden = false;
+  let lbItems = null;
+  let lbIndex = 0;
+  let lbToken = 0;
+  let lbTouchStartX = 0;
+  let lbTouchStartY = 0;
+
+  function closeLightbox() {
+    els.lightbox.hidden = true;
+    els.body.style.overflow = "";
+    lbItems = null;
   }
 
-  els.lightboxClose.addEventListener("click", () => {
-    els.lightbox.hidden = true;
+  function openLightbox(src, caption) {
+    lbItems = null;
+    lbIndex = 0;
+    els.lightboxCounter.hidden = true;
+    els.lightboxPrev.hidden = true;
+    els.lightboxNext.hidden = true;
+    els.lightboxImg.style.opacity = "1";
+    els.lightboxImg.src = src;
+    els.lightboxImg.alt = caption || "";
+    els.lightboxCaption.textContent = caption || "";
+    els.lightbox.hidden = false;
+    els.body.style.overflow = "hidden";
+  }
+
+  async function showLightboxIndex(rawIdx) {
+    if (!lbItems || !lbItems.length) return;
+    const n = lbItems.length;
+    lbIndex = ((rawIdx % n) + n) % n;
+    const item = lbItems[lbIndex];
+    const caption = formatYear37Caption(item);
+    const pad2 = (v) => String(v).padStart(2, "0");
+
+    els.lightboxCounter.hidden = n <= 1;
+    els.lightboxCounter.textContent = `${pad2(lbIndex + 1)} / ${pad2(n)}`;
+    els.lightboxPrev.hidden = n <= 1;
+    els.lightboxNext.hidden = n <= 1;
+    els.lightboxCaption.textContent = caption;
+
+    const myToken = ++lbToken;
+    els.lightboxImg.style.opacity = "0.35";
+    try {
+      const url = await resolveMediaUrl(item.media);
+      if (myToken !== lbToken || !url) return;
+      els.lightboxImg.src = url;
+      els.lightboxImg.alt = caption || `Utrinek ${lbIndex + 1}`;
+      els.lightboxImg.style.opacity = "1";
+    } catch {
+      if (myToken === lbToken) els.lightboxImg.style.opacity = "1";
+    }
+
+    // Quietly preload next and previous images for instant swiping
+    if (n > 1) {
+      const nextItem = lbItems[(lbIndex + 1) % n];
+      const prevItem = lbItems[(lbIndex - 1 + n) % n];
+      if (nextItem?.media) resolveMediaUrl(nextItem.media).catch(() => {});
+      if (prevItem?.media) resolveMediaUrl(prevItem.media).catch(() => {});
+    }
+  }
+
+  function openGalleryLightbox(items, startIdx) {
+    const targetItem = items[startIdx];
+    const mediaItems = items.filter((it) => it && it.media);
+    if (!mediaItems.length) return;
+    const mappedIdx = Math.max(0, mediaItems.indexOf(targetItem));
+    lbItems = mediaItems;
+    els.lightbox.hidden = false;
+    els.body.style.overflow = "hidden";
+    showLightboxIndex(mappedIdx);
+  }
+
+  els.lightboxClose.addEventListener("click", closeLightbox);
+
+  els.lightboxPrev.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showLightboxIndex(lbIndex - 1);
+  });
+
+  els.lightboxNext.addEventListener("click", (e) => {
+    e.stopPropagation();
+    showLightboxIndex(lbIndex + 1);
   });
 
   els.lightbox.addEventListener("click", (e) => {
-    if (e.target === els.lightbox) els.lightbox.hidden = true;
+    if (e.target === els.lightbox) closeLightbox();
   });
 
+  els.lightbox.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!lbItems || lbItems.length <= 1 || !e.touches.length) return;
+      lbTouchStartX = e.touches[0].clientX;
+      lbTouchStartY = e.touches[0].clientY;
+    },
+    { passive: true }
+  );
+
+  els.lightbox.addEventListener(
+    "touchend",
+    (e) => {
+      if (!lbItems || lbItems.length <= 1 || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - lbTouchStartX;
+      const dy = e.changedTouches[0].clientY - lbTouchStartY;
+      if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+        if (dx < 0) showLightboxIndex(lbIndex + 1);
+        else showLightboxIndex(lbIndex - 1);
+      }
+    },
+    { passive: true }
+  );
+
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      if (!els.lightbox.hidden) els.lightbox.hidden = true;
-      if (!els.hostModal.hidden) els.hostModal.hidden = true;
+    if (!els.lightbox.hidden) {
+      if (e.key === "Escape") closeLightbox();
+      else if (e.key === "ArrowRight" && lbItems && lbItems.length > 1) showLightboxIndex(lbIndex + 1);
+      else if (e.key === "ArrowLeft" && lbItems && lbItems.length > 1) showLightboxIndex(lbIndex - 1);
+      return;
+    }
+    if (e.key === "Escape" && !els.hostModal.hidden) {
+      els.hostModal.hidden = true;
     }
   });
 

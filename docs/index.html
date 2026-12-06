@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body class="is-locked">
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
@@ -179,16 +179,38 @@
         <div id="greetings-grid" class="greetings-grid"></div>
       </section>
 
-      <!-- YEAR 37 MONTHLY CHRONICLE (OPTIONAL / AUTO-HIDDEN IF DISABLED) -->
+      <!-- YEAR 37 EDITORIAL CAROUSEL + CONTACT SHEET (OPTIONAL / AUTO-HIDDEN IF DISABLED) -->
       <div id="year37-section-wrap" hidden>
         <hr class="section-divider">
         <section class="section reveal" id="leto-37" aria-labelledby="year37-heading">
-          <div class="section-head">
-            <p id="year37-kicker" class="kicker"></p>
-            <h2 id="year37-heading" class="section-title"></h2>
-            <p id="year37-subtitle" class="section-subtitle"></p>
+          <div class="section-head gallery-head-row">
+            <div>
+              <p id="year37-kicker" class="kicker"></p>
+              <h2 id="year37-heading" class="section-title"></h2>
+              <p id="year37-subtitle" class="section-subtitle"></p>
+            </div>
+            <button id="year37-view-toggle" type="button" class="btn-pill-ghost gallery-view-btn">Prikaži vse</button>
           </div>
-          <div id="year37-grid" class="year37-grid"></div>
+
+          <!-- Horizontal Snap Filmstrip -->
+          <div id="year37-carousel-wrap" class="gallery-carousel-wrap">
+            <div id="year37-carousel" class="gallery-carousel" tabindex="0" aria-label="Pregled leta — fotografije"></div>
+            <div class="gallery-controls">
+              <div class="gallery-counter-group">
+                <span id="year37-counter" class="gallery-counter">01 / 01</span>
+                <div class="gallery-progress-track" aria-hidden="true">
+                  <div id="year37-progress-fill" class="gallery-progress-fill"></div>
+                </div>
+              </div>
+              <div class="gallery-arrows">
+                <button id="year37-prev" type="button" class="gallery-arrow-btn" aria-label="Prejšnja fotografija">←</button>
+                <button id="year37-next" type="button" class="gallery-arrow-btn" aria-label="Naslednja fotografija">→</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Compact Contact-Sheet Grid -->
+          <div id="year37-grid" class="contact-grid" hidden></div>
         </section>
       </div>
 
@@ -254,15 +276,18 @@
     </div>
   </aside>
 
-  <!-- LIGHTBOX FOR PHOTOS -->
+  <!-- SWIPEABLE LIGHTBOX FOR PHOTOS -->
   <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Povečana fotografija">
+    <span id="lightbox-counter" class="lightbox-counter" hidden></span>
     <button id="lightbox-close" type="button" class="lightbox-close" aria-label="Zapri">&times;</button>
+    <button id="lightbox-prev" type="button" class="lightbox-nav lightbox-prev" hidden aria-label="Prejšnja">←</button>
     <figure class="lightbox-figure">
       <img id="lightbox-img" src="" alt="">
       <figcaption id="lightbox-caption" class="lightbox-caption"></figcaption>
     </figure>
+    <button id="lightbox-next" type="button" class="lightbox-nav lightbox-next" hidden aria-label="Naslednja">→</button>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

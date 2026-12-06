@@ -87,8 +87,76 @@
       cursor: pointer;
     }
     .tab-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .year37-list { display: flex; flex-direction: column; gap: 0.85rem; }
+    .year37-item-row {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 1rem;
+      align-items: start;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0.9rem;
+      background: #fcfbf9;
+    }
+    .year37-thumb-box {
+      width: 150px;
+      height: 150px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      background: #f3efe8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 0.3rem;
+    }
+    .year37-thumb-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .year37-badge {
+      position: absolute;
+      top: 5px;
+      left: 5px;
+      background: rgba(22, 22, 20, 0.78);
+      color: #faf8f4;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 2px 6px;
+      border-radius: 2px;
+    }
+    .year37-top-bar {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.55rem;
+      flex-wrap: wrap;
+    }
+    .year37-top-bar input[type="text"] { flex: 1; min-width: 150px; padding: 0.45rem 0.65rem; font-size: 0.86rem; }
+    .btn-sm {
+      padding: 0.42rem 0.65rem;
+      font-size: 0.76rem;
+      border-radius: 3px;
+      border: 1px solid #d4cbbd;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .btn-sm:hover { background: #f3efe8; }
+    .btn-sm:disabled { opacity: 0.35; cursor: default; }
+    .btn-sm.danger { color: #a6463c; border-color: #e4c7c3; }
     [hidden] { display: none !important; }
-    @media (max-width: 680px) { .row, .months-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 680px) {
+      .row, .months-grid, .year37-item-row { grid-template-columns: 1fr; }
+      .year37-thumb-box { width: 100%; height: 200px; }
+    }
   </style>
 </head>
 <body>
@@ -124,7 +192,7 @@
       <div class="tabs">
         <button type="button" class="tab-btn active" data-tab="tab-hero">Uvod & skupne slike</button>
         <button type="button" class="tab-btn" data-tab="tab-greetings">Voščili (video/avdio/foto)</button>
-        <button type="button" class="tab-btn" data-tab="tab-year37">Leto 37 (12 mesecev)</button>
+        <button type="button" class="tab-btn" data-tab="tab-year37">Leto 37 (pregled leta)</button>
         <button type="button" class="tab-btn" data-tab="tab-chapters">Časi odklepanja</button>
         <button type="button" class="tab-btn" data-tab="tab-reasons">38 malih stvari</button>
       </div>
@@ -141,7 +209,7 @@
 
         <div class="card-box">
           <label>Uvodni zvok ali glasba ob odprtju (samodejno ob kliku »Odpri dogodivščino«)</label>
-          <p class="hint" style="margin-bottom:0.6rem;">Naloži posnetek otrok ali pesem (.mp3, .m4a, .wav) — datoteka se šifrira v <code>docs/media/welcome-audio.enc</code> in samodejno utiša, ko se predvaja video.</p>
+          <p class="hint" style="margin-bottom:0.6rem;">Naloži posnetek otrok ali pesem (.mp3, .m4a, .wav) — datoteka se šifrira v <code>docs/media/w-audio.enc</code> in samodejno utiša, ko se predvaja video.</p>
           <div class="actions">
             <input id="welcome-audio-input" type="file" accept="audio/*">
             <button id="welcome-audio-clear" type="button" class="btn btn-ghost" hidden>Odstrani zvok</button>
@@ -179,13 +247,31 @@
 
       <!-- TAB: YEAR 37 -->
       <div id="tab-year37" class="panel tab-pane" hidden>
-        <h2>Leto 37 — po mesecih</h2>
+        <h2>Leto 37 — pregled leta</h2>
         <label class="toggle-row">
           <input id="year37-enabled" type="checkbox">
           <span>Prikaži razdelek »Leto 37« na strani</span>
         </label>
-        <p class="hint">Prikažejo se samo meseci, ki imajo besedilo ali fotografijo. Fotografije se samodejno zmanjšajo (1200 px) in šifrirajo.</p>
-        <div id="months-editor" class="months-grid"></div>
+        <div class="row">
+          <div>
+            <label for="year37-title">Naslov razdelka</label>
+            <input id="year37-title" type="text" placeholder="Tvoje leto 37">
+          </div>
+          <div>
+            <label for="year37-subtitle">Kratek podnaslov</label>
+            <input id="year37-subtitle" type="text" placeholder="Podrsaj skozi izbrane trenutke ...">
+          </div>
+        </div>
+        <p class="hint">
+          Če odpreš mapo <code>docs/</code> (zgoraj), se tukaj samodejno odšifrirajo sličice vseh fotografij, da ob vsaki lažje napišeš stavek. Polje »Oznaka« (npr. mesec ali kraj) je povsem opcijsko.
+        </p>
+        <div id="year37-editor" class="year37-list"></div>
+        <div class="actions" style="margin-top:1rem;">
+          <label class="btn btn-ghost" style="margin:0;">
+            + Dodaj fotografijo(e)
+            <input id="add-year37-input" type="file" accept="image/*" multiple style="display:none;">
+          </label>
+        </div>
       </div>
 
       <!-- TAB: CHAPTERS -->
@@ -328,16 +414,57 @@
       };
     }
 
+    const decryptedPreviewCache = new Map();
+
+    async function decryptMediaPreviewUrl(ref) {
+      if (!ref || !ref.path) return null;
+      if (decryptedPreviewCache.has(ref.path)) return decryptedPreviewCache.get(ref.path);
+      if (!mediaCryptoKey) return null;
+
+      const fileName = ref.path.split("/").pop();
+      let packed = pendingEncryptedBlobs.get(fileName) || null;
+      if (!packed && dirHandle) {
+        try {
+          const mediaDir = await dirHandle.getDirectoryHandle("media");
+          const fh = await mediaDir.getFileHandle(fileName);
+          const f = await fh.getFile();
+          packed = new Uint8Array(await f.arrayBuffer());
+        } catch {
+          return null;
+        }
+      }
+      if (!packed || packed.length <= 12) return null;
+
+      try {
+        const iv = packed.slice(0, 12);
+        const ct = packed.slice(12);
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, mediaCryptoKey, ct);
+        const blob = new Blob([plain], { type: ref.mime || "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        decryptedPreviewCache.set(ref.path, url);
+        return url;
+      } catch {
+        return null;
+      }
+    }
+
     function renderMediaPreview(el, ref, previewUrl) {
       el.innerHTML = "";
       if (!ref) return;
+      const paint = (url) => {
+        if (ref.kind === "image") el.innerHTML = `<img src="${url}" alt="">`;
+        else if (ref.kind === "video") el.innerHTML = `<video controls playsinline src="${url}"></video>`;
+        else if (ref.kind === "audio") el.innerHTML = `<audio controls src="${url}"></audio>`;
+      };
       if (previewUrl) {
-        if (ref.kind === "image") el.innerHTML = `<img src="${previewUrl}" alt="">`;
-        else if (ref.kind === "video") el.innerHTML = `<video controls playsinline src="${previewUrl}"></video>`;
-        else if (ref.kind === "audio") el.innerHTML = `<audio controls src="${previewUrl}"></audio>`;
-      } else {
-        el.innerHTML = `<span class="hint">Pripeto (${ref.kind}, šifrirano v ${ref.path})</span>`;
+        decryptedPreviewCache.set(ref.path, previewUrl);
+        paint(previewUrl);
+        return;
       }
+      el.innerHTML = `<span class="hint">Pripeto (${ref.kind}, šifrirano v ${ref.path})</span>`;
+      decryptMediaPreviewUrl(ref).then((url) => {
+        if (url && el.isConnected) paint(url);
+      });
     }
 
     async function initEditorFromVault(vaultJsonText) {
@@ -349,6 +476,7 @@
         status.textContent = "Najprej vpiši dostopno kodo.";
         return;
       }
+      decryptedPreviewCache.clear();
       rawVault = JSON.parse(vaultJsonText);
       inv = await decryptBlob(rawVault.invitation, code1);
       if (code2.trim() && (rawVault.host || rawVault.secrets)) {
@@ -360,8 +488,106 @@
       document.getElementById("save-dir-btn").hidden = !dirHandle;
       status.className = "status ok";
       status.textContent = dirHandle
-        ? "Mapa docs/ je odklenjena — ob shranjevanju se vault.json in media/*.enc zapišejo neposredno!"
-        : "Datoteka vault.json je odklenjena!";
+        ? "Mapa docs/ je odklenjena — fotografije imajo predogled v živo, ob shranjevanju se vault.json in media/*.enc zapišejo neposredno!"
+        : "Datoteka vault.json je odklenjena! (Za predogled obstoječih fotografij izberi mapo docs/ zgoraj.)";
+    }
+
+    function ensureYear37Items() {
+      inv.year37 = inv.year37 || { enabled: true, kicker: "PREGLED LETA", title: "Tvoje leto 37", subtitle: "", items: [] };
+      if (!Array.isArray(inv.year37.items)) {
+        const legacy = (inv.year37.months || []).filter((m) => m.media || (m.caption && m.caption.trim()));
+        inv.year37.items = legacy.map((m, i) => ({
+          id: m.id || `y-${String(i + 1).padStart(2, "0")}`,
+          label: m.label || m.month || "",
+          caption: m.caption || "",
+          media: m.media || undefined,
+        }));
+      }
+      delete inv.year37.months;
+    }
+
+    function renderYear37Editor() {
+      ensureYear37Items();
+      const wrap = document.getElementById("year37-editor");
+      wrap.innerHTML = "";
+      const items = inv.year37.items;
+      const total = items.length;
+      const pad2 = (n) => String(n).padStart(2, "0");
+
+      if (!total) {
+        wrap.innerHTML = `<p class="hint">Trenutno še ni nobene fotografije. Klikni »+ Dodaj fotografijo(e)« spodaj.</p>`;
+        return;
+      }
+
+      items.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "year37-item-row";
+        row.innerHTML = `
+          <div class="year37-thumb-box" data-ythumb="${idx}">
+            <span class="year37-badge">${pad2(idx + 1)} / ${pad2(total)}</span>
+            <span class="ythumb-placeholder">${item.media ? (dirHandle ? "Nalagam ..." : "Odpri mapo docs/ za predogled") : "Brez slike"}</span>
+          </div>
+          <div>
+            <div class="year37-top-bar">
+              <input type="text" data-ylabel="${idx}" placeholder="Oznaka (opcijsko, npr. Pomlad, Morje ...)" value="${escapeAttr(item.label || "")}">
+              <button type="button" class="btn-sm" data-yup="${idx}" title="Premakni gor" ${idx === 0 ? "disabled" : ""}>↑</button>
+              <button type="button" class="btn-sm" data-ydown="${idx}" title="Premakni dol" ${idx === total - 1 ? "disabled" : ""}>↓</button>
+              <label class="btn-sm" style="margin:0;">
+                Zamenjaj
+                <input type="file" accept="image/*" data-yrep="${idx}" style="display:none;">
+              </label>
+              <button type="button" class="btn-sm danger" data-ydel="${idx}">Briši</button>
+            </div>
+            <textarea data-ycap="${idx}" style="min-height:84px;" placeholder="Napiši stavek ali spomin ob tej fotografiji ...">${escapeHtml(item.caption || "")}</textarea>
+          </div>
+        `;
+
+        const thumbBox = row.querySelector(`[data-ythumb="${idx}"]`);
+        const setThumbImg = (url) => {
+          const ph = thumbBox.querySelector(".ythumb-placeholder");
+          if (ph) ph.remove();
+          let img = thumbBox.querySelector("img");
+          if (!img) {
+            img = document.createElement("img");
+            thumbBox.appendChild(img);
+          }
+          img.src = url;
+          img.alt = item.label || `Fotografija ${idx + 1}`;
+        };
+
+        if (item.media) {
+          decryptMediaPreviewUrl(item.media).then((url) => {
+            if (url && thumbBox.isConnected) setThumbImg(url);
+          });
+        }
+
+        row.querySelector(`[data-ylabel="${idx}"]`).oninput = (e) => { item.label = e.target.value; };
+        row.querySelector(`[data-ycap="${idx}"]`).oninput = (e) => { item.caption = e.target.value; };
+        row.querySelector(`[data-yup="${idx}"]`).onclick = () => {
+          if (idx <= 0) return;
+          [items[idx - 1], items[idx]] = [items[idx], items[idx - 1]];
+          renderYear37Editor();
+        };
+        row.querySelector(`[data-ydown="${idx}"]`).onclick = () => {
+          if (idx >= items.length - 1) return;
+          [items[idx + 1], items[idx]] = [items[idx], items[idx + 1]];
+          renderYear37Editor();
+        };
+        row.querySelector(`[data-yrep="${idx}"]`).onchange = async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const out = await encryptMediaUpload(f, `y-${pad2(idx + 1)}-${Date.now()}`);
+          item.media = out.ref;
+          decryptedPreviewCache.set(out.ref.path, out.previewUrl);
+          setThumbImg(out.previewUrl);
+        };
+        row.querySelector(`[data-ydel="${idx}"]`).onclick = () => {
+          items.splice(idx, 1);
+          renderYear37Editor();
+        };
+
+        wrap.appendChild(row);
+      });
     }
 
     function populateUI() {
@@ -421,37 +647,11 @@
       });
 
       // Year 37
-      inv.year37 = inv.year37 || { enabled: true, kicker: "KRONIKA", title: "Tvoje leto 37", subtitle: "", months: [] };
+      ensureYear37Items();
       document.getElementById("year37-enabled").checked = inv.year37.enabled !== false;
-      const mWrap = document.getElementById("months-editor");
-      mWrap.innerHTML = "";
-      inv.year37.months.forEach((m, idx) => {
-        const box = document.createElement("div");
-        box.className = "card-box";
-        box.innerHTML = `
-          <label>${String(m.num || idx + 1).padStart(2, "0")} · ${escapeHtml(m.month)}</label>
-          <textarea data-mc="${idx}" style="min-height:64px;" placeholder="Kaj se je dogajalo v tem mesecu ...">${escapeHtml(m.caption || "")}</textarea>
-          <div class="actions" style="margin-top:0.5rem;">
-            <input type="file" accept="image/*" data-mup="${idx}" style="font-size:0.78rem;max-width:210px;">
-            <button type="button" class="btn btn-ghost" style="padding:0.35rem 0.65rem;font-size:0.75rem;" data-mclr="${idx}" ${m.media ? "" : "hidden"}>Briši sliko</button>
-          </div>
-          <div class="preview-media" data-mprev="${idx}"></div>
-        `;
-        box.querySelector(`[data-mc="${idx}"]`).oninput = (e) => { m.caption = e.target.value; };
-        const prev = box.querySelector(`[data-mprev="${idx}"]`);
-        const clr = box.querySelector(`[data-mclr="${idx}"]`);
-        renderMediaPreview(prev, m.media, null);
-        box.querySelector(`[data-mup="${idx}"]`).onchange = async (e) => {
-          const f = e.target.files[0];
-          if (!f) return;
-          const out = await encryptMediaUpload(f, `year37-${m.id || idx + 1}-${Date.now()}`);
-          m.media = out.ref;
-          clr.hidden = false;
-          renderMediaPreview(prev, m.media, out.previewUrl);
-        };
-        clr.onclick = () => { delete m.media; clr.hidden = true; prev.innerHTML = ""; };
-        mWrap.appendChild(box);
-      });
+      document.getElementById("year37-title").value = inv.year37.title || "Tvoje leto 37";
+      document.getElementById("year37-subtitle").value = inv.year37.subtitle || "";
+      renderYear37Editor();
 
       // Chapters
       const cWrap = document.getElementById("chapters-editor");
@@ -503,7 +703,7 @@
         box.querySelector(`[data-fup="${idx}"]`).onchange = async (e) => {
           const f = e.target.files[0];
           if (!f) return;
-          const out = await encryptMediaUpload(f, `family-${idx + 1}-${Date.now()}`);
+          const out = await encryptMediaUpload(f, `f-${idx + 1}-${Date.now()}`);
           fp.media = out.ref;
           renderMediaPreview(prev, fp.media, out.previewUrl);
         };
@@ -515,6 +715,25 @@
       });
     }
 
+    document.getElementById("add-year37-input").onchange = async (e) => {
+      const files = [...(e.target.files || [])];
+      if (!files.length) return;
+      ensureYear37Items();
+      for (const f of files) {
+        const nextNum = inv.year37.items.length + 1;
+        const out = await encryptMediaUpload(f, `y-${String(nextNum).padStart(2, "0")}-${Date.now()}`);
+        decryptedPreviewCache.set(out.ref.path, out.previewUrl);
+        inv.year37.items.push({
+          id: `y-${Date.now()}-${nextNum}`,
+          label: "",
+          caption: "",
+          media: out.ref,
+        });
+      }
+      e.target.value = "";
+      renderYear37Editor();
+    };
+
     document.getElementById("add-family-btn").onclick = () => {
       inv.familyPhotos = inv.familyPhotos || [];
       inv.familyPhotos.push({ caption: "" });
@@ -524,7 +743,7 @@
     document.getElementById("hero-photo-input").onchange = async (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      const out = await encryptMediaUpload(f, `hero-${Date.now()}`);
+      const out = await encryptMediaUpload(f, `h-${Date.now()}`);
       inv.hero.media = out.ref;
       document.getElementById("hero-photo-clear").hidden = false;
       renderMediaPreview(document.getElementById("hero-photo-preview"), inv.hero.media, out.previewUrl);
@@ -539,7 +758,7 @@
     document.getElementById("welcome-audio-input").onchange = async (e) => {
       const f = e.target.files[0];
       if (!f) return;
-      const out = await encryptMediaUpload(f, `welcome-audio-${Date.now()}`);
+      const out = await encryptMediaUpload(f, `w-audio-${Date.now()}`);
       inv.welcomeAudio = out.ref;
       document.getElementById("welcome-audio-clear").hidden = false;
       renderMediaPreview(document.getElementById("welcome-audio-preview"), inv.welcomeAudio, out.previewUrl);
@@ -597,7 +816,10 @@
       inv.hero.subnote = document.getElementById("hero-subnote").value;
       inv.hero.photoCaption = document.getElementById("hero-photo-caption").value;
       inv.welcomeAudioLoop = document.getElementById("welcome-audio-loop").checked;
+      ensureYear37Items();
       inv.year37.enabled = document.getElementById("year37-enabled").checked;
+      inv.year37.title = document.getElementById("year37-title").value;
+      inv.year37.subtitle = document.getElementById("year37-subtitle").value;
       inv.reasons38.enabled = document.getElementById("reasons-enabled").checked;
       inv.reasons38.items = document.getElementById("reasons-text").value.split("\n").map((s) => s.trim()).filter(Boolean);
     }
