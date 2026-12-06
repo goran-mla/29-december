@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Urejevalnik šifriranega vabila (lokalno)</title>
+  <title>Urejevalnik vabila v2 (lokalno & šifrirano)</title>
   <style>
     :root {
       --bg: #faf8f4;
       --card: #ffffff;
       --ink: #161614;
       --soft: #56534c;
+      --muted: #8b867c;
       --border: #e5dfd4;
       --accent: #9a7b4f;
       --accent-dark: #7d623c;
@@ -17,15 +18,15 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 2rem 1.25rem 4rem;
+      padding: 2rem 1.25rem 5rem;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--ink);
       line-height: 1.55;
     }
-    .wrap { max-width: 780px; margin: 0 auto; }
+    .wrap { max-width: 860px; margin: 0 auto; }
     h1 { font-family: Georgia, serif; font-weight: 400; margin: 0 0 0.4rem; }
-    .sub { color: var(--soft); margin: 0 0 1.75rem; font-size: 0.92rem; }
+    .sub { color: var(--soft); margin: 0 0 1.5rem; font-size: 0.92rem; }
     .panel {
       background: var(--card);
       border: 1px solid var(--border);
@@ -33,111 +34,184 @@
       padding: 1.4rem 1.5rem;
       margin-bottom: 1.25rem;
     }
-    .panel h2 { font-family: Georgia, serif; font-weight: 400; font-size: 1.3rem; margin: 0 0 0.85rem; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.9rem; }
-    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-bottom: 0.35rem; }
-    input[type="text"], textarea {
+    .panel h2 { font-family: Georgia, serif; font-weight: 400; font-size: 1.32rem; margin: 0 0 0.75rem; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 0.85rem; }
+    label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--soft); margin-bottom: 0.3rem; }
+    input[type="text"], input[type="password"], textarea {
       width: 100%;
-      padding: 0.65rem 0.75rem;
+      padding: 0.6rem 0.72rem;
       border: 1px solid #d4cbbd;
       border-radius: 3px;
       font: inherit;
       background: #fff;
     }
-    textarea { min-height: 92px; resize: vertical; }
+    textarea { min-height: 80px; resize: vertical; }
     .btn {
-      padding: 0.72rem 1.2rem;
+      padding: 0.68rem 1.15rem;
       border: 1px solid var(--accent);
       background: var(--accent);
       color: #fff;
       border-radius: 3px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 600;
       cursor: pointer;
     }
     .btn:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
-    .btn-ghost {
-      background: transparent;
-      color: var(--ink);
-      border-color: #d4cbbd;
-    }
+    .btn-ghost { background: transparent; color: var(--ink); border-color: #d4cbbd; }
     .btn-ghost:hover { background: #f3efe8; }
-    .status { font-size: 0.86rem; margin-top: 0.75rem; color: var(--soft); }
+    .status { font-size: 0.85rem; margin-top: 0.65rem; color: var(--soft); }
     .status.ok { color: #2d5a3d; }
     .status.err { color: #a6463c; }
-    .card-box { border: 1px solid var(--border); padding: 1rem; border-radius: 3px; margin-bottom: 1rem; background: #fcfbf9; }
-    .preview-media { margin-top: 0.65rem; }
-    .preview-media img { max-height: 150px; border-radius: 3px; border: 1px solid var(--border); }
-    .preview-media audio, .preview-media video { width: 100%; max-height: 180px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-    @media (max-width: 640px) { .row { grid-template-columns: 1fr; } }
+    .card-box {
+      border: 1px solid var(--border);
+      padding: 1rem;
+      border-radius: 3px;
+      margin-bottom: 0.9rem;
+      background: #fcfbf9;
+    }
+    .months-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+    .preview-media { margin-top: 0.6rem; }
+    .preview-media img { max-height: 130px; border-radius: 3px; border: 1px solid var(--border); }
+    .preview-media audio, .preview-media video { width: 100%; max-height: 160px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin: 0.25rem 0 0.85rem; }
+    .toggle-row { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 1rem; font-size: 0.9rem; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 1.1rem; }
+    .tab-btn {
+      padding: 0.5rem 0.9rem;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--soft);
+      border-radius: 3px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .tab-btn.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+    [hidden] { display: none !important; }
+    @media (max-width: 680px) { .row, .months-grid { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>Lokalni urejevalnik vabila</h1>
+    <h1>Lokalni urejevalnik dogodivščine (v2)</h1>
     <p class="sub">
-      Vse deluje 100 % lokalno v brskalniku. Naloži obstoječo datoteko <code>docs/vault.json</code>, uredi voščili in po želji dodaj fotko, avdio ali kratek video, nato prenesi novo šifrirano datoteko <code>vault.json</code> in jo zamenjaj v mapi <code>docs/</code> na GitHubu.
+      Deluje 100 % lokalno v brskalniku. Vsa besedila, videoposnetke in fotografije šifrira z <strong>AES-256-GCM</strong> (fotke se samodejno zmanjšajo in shranijo kot šifrirane datoteke v <code>docs/media/*.enc</code>, da se stran na telefonu odpre takoj).
     </p>
 
     <div class="panel">
-      <h2>1. Odkleni obstoječi vault.json</h2>
+      <h2>1. Odpri mapo <code>docs/</code> (Chrome/Edge) ali naloži <code>vault.json</code></h2>
       <div class="row">
         <div>
-          <label for="vault-file">Izberi datoteko vault.json</label>
-          <input id="vault-file" type="file" accept=".json,application/json">
-        </div>
-        <div>
-          <label for="code1">Dostopna koda (Layer 1 — s kartice)</label>
+          <label for="code1">Dostopna koda (za obiskovalca)</label>
           <input id="code1" type="text" placeholder="Vpiši dostopno kodo">
         </div>
-      </div>
-      <div class="row">
         <div>
-          <label for="code2">Skrivna koda za lokacije (Layer 2 — za v avto)</label>
-          <input id="code2" type="text" placeholder="Vpiši skrivno kodo">
+          <label for="code2">Koda gostitelja (za predogled ure)</label>
+          <input id="code2" type="password" placeholder="Vpiši kodo gostitelja">
         </div>
-        <div style="display:flex;align-items:flex-end;">
-          <button id="load-btn" class="btn" type="button">Odkleni za urejanje</button>
-        </div>
+      </div>
+      <div class="actions">
+        <button id="open-dir-btn" class="btn" type="button">Odpri mapo docs/ (priporočeno)</button>
+        <label class="btn btn-ghost" style="margin:0;">
+          Ali izberi samo vault.json
+          <input id="vault-file" type="file" accept=".json" style="display:none;">
+        </label>
       </div>
       <div id="load-status" class="status"></div>
     </div>
 
     <div id="editor-area" hidden>
-      <div class="panel">
-        <h2>2. Uvodno besedilo</h2>
-        <label for="hero-title">Naslov</label>
-        <input id="hero-title" type="text" style="margin-bottom:0.8rem;">
-        <label for="hero-message">Sporočilo</label>
-        <textarea id="hero-message" style="margin-bottom:0.8rem;"></textarea>
-        <label for="hero-subnote">Podnapis (ležeče)</label>
-        <input id="hero-subnote" type="text">
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="tab-hero">Uvod & skupne slike</button>
+        <button type="button" class="tab-btn" data-tab="tab-greetings">Voščili (video/avdio/foto)</button>
+        <button type="button" class="tab-btn" data-tab="tab-year37">Leto 37 (12 mesecev)</button>
+        <button type="button" class="tab-btn" data-tab="tab-chapters">Časi odklepanja</button>
+        <button type="button" class="tab-btn" data-tab="tab-reasons">38 malih stvari</button>
       </div>
 
-      <div class="panel">
-        <h2>3. Voščilnici otrok (+ opcijska fotka / avdio / video)</h2>
-        <p class="sub" style="margin-bottom:1rem;">
-          Priporočilo za datoteke: fotografije do ~2 MB (samodejno se zmanjšajo na lepo ločljivost), avdio/video pa raje krajši (do ~10 MB), da se stran hitro odpre na telefonu.
-        </p>
+      <!-- TAB: HERO & FAMILY -->
+      <div id="tab-hero" class="panel tab-pane">
+        <h2>Uvodno besedilo in glavna fotografija</h2>
+        <label for="hero-title">Naslov</label>
+        <input id="hero-title" type="text" style="margin-bottom:0.75rem;">
+        <label for="hero-message">Uvodno sporočilo</label>
+        <textarea id="hero-message" style="margin-bottom:0.75rem;"></textarea>
+        <label for="hero-subnote">Kratek ležeči podnapis</label>
+        <input id="hero-subnote" type="text" style="margin-bottom:0.9rem;">
+
+        <div class="card-box">
+          <label>Glavna skupna fotografija (opcijsko — prikaže se pod uvodom)</label>
+          <div class="actions">
+            <input id="hero-photo-input" type="file" accept="image/*">
+            <button id="hero-photo-clear" type="button" class="btn btn-ghost" hidden>Odstrani</button>
+          </div>
+          <label style="margin-top:0.65rem;">Podnapis glavne fotografije</label>
+          <input id="hero-photo-caption" type="text" placeholder="npr. Naš najljubši trenutek leta">
+          <div id="hero-photo-preview" class="preview-media"></div>
+        </div>
+
+        <h2 style="margin-top:1.4rem;">Dodatne skupne fotografije (opcijsko)</h2>
+        <p class="hint">Če dodaš 1–4 fotografije, se na strani pojavi čist razdelek »Trenutki, ki ostanejo«.</p>
+        <div id="family-editor"></div>
+        <button id="add-family-btn" type="button" class="btn btn-ghost">+ Dodaj fotografijo</button>
+      </div>
+
+      <!-- TAB: GREETINGS -->
+      <div id="tab-greetings" class="panel tab-pane" hidden>
+        <h2>Voščili (besedilo + video / avdio / fotka)</h2>
+        <p class="hint">Za videoposnetke na telefonu priporočamo kratek MP4 (15–45 sek, do ~15 MB). Vsaka datoteka se šifrira v svoj <code>.enc</code> paket in se prenese šele, ko se odpre kuverta.</p>
         <div id="greetings-editor"></div>
       </div>
 
+      <!-- TAB: YEAR 37 -->
+      <div id="tab-year37" class="panel tab-pane" hidden>
+        <h2>Leto 37 — po mesecih</h2>
+        <label class="toggle-row">
+          <input id="year37-enabled" type="checkbox">
+          <span>Prikaži razdelek »Leto 37« na strani</span>
+        </label>
+        <p class="hint">Prikažejo se samo meseci, ki imajo besedilo ali fotografijo. Fotografije se samodejno zmanjšajo (1200 px) in šifrirajo.</p>
+        <div id="months-editor" class="months-grid"></div>
+      </div>
+
+      <!-- TAB: CHAPTERS -->
+      <div id="tab-chapters" class="panel tab-pane" hidden>
+        <h2>Časovno odklepanje poglavij</h2>
+        <p class="hint">Ure so v formatu ISO s časovnim pasom Slovenije (<code>+01:00</code>), npr. <code>2026-12-29T14:30:00+01:00</code>.</p>
+        <div id="chapters-editor"></div>
+      </div>
+
+      <!-- TAB: 38 REASONS -->
+      <div id="tab-reasons" class="panel tab-pane" hidden>
+        <h2>Opcijsko: 38 malih stvari</h2>
+        <label class="toggle-row">
+          <input id="reasons-enabled" type="checkbox">
+          <span>Prikaži minimalistično kartico z mislimi</span>
+        </label>
+        <p class="hint">Vpiši po eno misel v vsako vrstico (ni nujno vseh 38 — kartica samodejno prešteje vpisane). Če je prazno ali izklopljeno, se sploh ne prikaže.</p>
+        <textarea id="reasons-text" style="min-height:220px;" placeholder="Vsaka vrstica = ena kratka misel ..."></textarea>
+      </div>
+
+      <!-- SAVE PANEL -->
       <div class="panel">
-        <h2>4. Shrani novo šifrirano datoteko vault.json</h2>
+        <h2>Shrani šifrirano vsebino</h2>
         <div class="actions">
-          <button id="export-btn" class="btn" type="button">Šifriraj in prenesi vault.json</button>
-          <span id="export-status" class="status" style="margin:0;"></span>
+          <button id="save-dir-btn" class="btn" type="button" hidden>Shrani neposredno v mapo docs/</button>
+          <button id="download-all-btn" class="btn btn-ghost" type="button">Prenesi vault.json (+ nove .enc datoteke)</button>
         </div>
+        <div id="export-status" class="status"></div>
       </div>
     </div>
   </div>
 
   <script>
     const ITERATIONS = 200000;
+    let dirHandle = null;
     let rawVault = null;
-    let decryptedInv = null;
-    let decryptedSec = null;
+    let inv = null;
+    let hostObj = { ok: true };
+    let mediaCryptoKey = null;
+    const pendingEncryptedBlobs = new Map(); // filename -> Uint8Array(iv + ct)
 
     function b64ToBytes(b64) {
       const bin = atob(b64);
@@ -156,8 +230,7 @@
     }
 
     async function deriveKey(code, salt, iterations, usage) {
-      const enc = new TextEncoder();
-      const km = await crypto.subtle.importKey("raw", enc.encode(code.trim().toLowerCase()), "PBKDF2", false, ["deriveKey"]);
+      const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(code.trim().toLowerCase()), "PBKDF2", false, ["deriveKey"]);
       return crypto.subtle.deriveKey(
         { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
         km,
@@ -177,19 +250,19 @@
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const key = await deriveKey(code, salt, ITERATIONS, "encrypt");
-      const plain = new TextEncoder().encode(JSON.stringify(obj));
-      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain));
-      return {
-        alg: "AES-256-GCM",
-        kdf: "PBKDF2-SHA256",
-        iter: ITERATIONS,
-        salt: bytesToB64(salt),
-        iv: bytesToB64(iv),
-        ct: bytesToB64(ct),
-      };
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+      return { alg: "AES-256-GCM", kdf: "PBKDF2-SHA256", iter: ITERATIONS, salt: bytesToB64(salt), iv: bytesToB64(iv), ct: bytesToB64(ct) };
     }
 
-    function compressImage(file, maxDim = 1400, quality = 0.84) {
+    async function ensureMediaKey() {
+      if (!inv.mediaKey) {
+        const raw = crypto.getRandomValues(new Uint8Array(32));
+        inv.mediaKey = bytesToB64(raw);
+      }
+      mediaCryptoKey = await crypto.subtle.importKey("raw", b64ToBytes(inv.mediaKey), { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+    }
+
+    function compressImageToBytes(file, maxDim = 1280, quality = 0.82) {
       return new Promise((resolve, reject) => {
         const img = new Image();
         const url = URL.createObjectURL(file);
@@ -197,165 +270,370 @@
           URL.revokeObjectURL(url);
           let { width, height } = img;
           if (width > maxDim || height > maxDim) {
-            const scale = Math.min(maxDim / width, maxDim / height);
-            width = Math.round(width * scale);
-            height = Math.round(height * scale);
+            const s = Math.min(maxDim / width, maxDim / height);
+            width = Math.round(width * s);
+            height = Math.round(height * s);
           }
           const c = document.createElement("canvas");
           c.width = width;
           c.height = height;
           c.getContext("2d").drawImage(img, 0, 0, width, height);
-          resolve(c.toDataURL("image/jpeg", quality));
+          c.toBlob(async (blob) => {
+            resolve({ bytes: new Uint8Array(await blob.arrayBuffer()), mime: "image/jpeg", previewUrl: URL.createObjectURL(blob) });
+          }, "image/jpeg", quality);
         };
         img.onerror = reject;
         img.src = url;
       });
     }
 
-    function readAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const r = new FileReader();
-        r.onload = () => resolve(r.result);
-        r.onerror = reject;
-        r.readAsDataURL(file);
-      });
+    async function encryptMediaUpload(file, id) {
+      let bytes, mime, kind, previewUrl;
+      if (file.type.startsWith("image/")) {
+        const res = await compressImageToBytes(file);
+        bytes = res.bytes; mime = res.mime; kind = "image"; previewUrl = res.previewUrl;
+      } else {
+        bytes = new Uint8Array(await file.arrayBuffer());
+        mime = file.type || "application/octet-stream";
+        kind = mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "file";
+        previewUrl = URL.createObjectURL(file);
+      }
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, mediaCryptoKey, bytes));
+      const packed = new Uint8Array(12 + ct.length);
+      packed.set(iv, 0);
+      packed.set(ct, 12);
+
+      const safeId = id.replace(/[^a-z0-9_-]+/gi, "-").toLowerCase();
+      const fileName = `${safeId}.enc`;
+      pendingEncryptedBlobs.set(fileName, packed);
+
+      return {
+        ref: { id: safeId, kind, mime, path: `media/${fileName}`, bytes: bytes.length },
+        previewUrl,
+      };
     }
 
-    function renderGreetingsEditor() {
-      const container = document.getElementById("greetings-editor");
-      container.innerHTML = "";
-      decryptedInv.greetings.forEach((g, idx) => {
+    function renderMediaPreview(el, ref, previewUrl) {
+      el.innerHTML = "";
+      if (!ref) return;
+      if (previewUrl) {
+        if (ref.kind === "image") el.innerHTML = `<img src="${previewUrl}" alt="">`;
+        else if (ref.kind === "video") el.innerHTML = `<video controls playsinline src="${previewUrl}"></video>`;
+        else if (ref.kind === "audio") el.innerHTML = `<audio controls src="${previewUrl}"></audio>`;
+      } else {
+        el.innerHTML = `<span class="hint">Pripeto (${ref.kind}, šifrirano v ${ref.path})</span>`;
+      }
+    }
+
+    async function initEditorFromVault(vaultJsonText) {
+      const code1 = document.getElementById("code1").value;
+      const code2 = document.getElementById("code2").value;
+      const status = document.getElementById("load-status");
+      if (!code1.trim()) {
+        status.className = "status err";
+        status.textContent = "Najprej vpiši dostopno kodo.";
+        return;
+      }
+      rawVault = JSON.parse(vaultJsonText);
+      inv = await decryptBlob(rawVault.invitation, code1);
+      if (code2.trim() && (rawVault.host || rawVault.secrets)) {
+        try { hostObj = await decryptBlob(rawVault.host || rawVault.secrets, code2); } catch { hostObj = { ok: true }; }
+      }
+      await ensureMediaKey();
+      populateUI();
+      document.getElementById("editor-area").hidden = false;
+      document.getElementById("save-dir-btn").hidden = !dirHandle;
+      status.className = "status ok";
+      status.textContent = dirHandle
+        ? "Mapa docs/ je odklenjena — ob shranjevanju se vault.json in media/*.enc zapišejo neposredno!"
+        : "Datoteka vault.json je odklenjena!";
+    }
+
+    function populateUI() {
+      // Hero
+      document.getElementById("hero-title").value = inv.hero.title || "";
+      document.getElementById("hero-message").value = inv.hero.message || "";
+      document.getElementById("hero-subnote").value = inv.hero.subnote || "";
+      document.getElementById("hero-photo-caption").value = inv.hero.photoCaption || "";
+      renderMediaPreview(document.getElementById("hero-photo-preview"), inv.hero.media, null);
+      document.getElementById("hero-photo-clear").hidden = !inv.hero.media;
+
+      // Family photos
+      renderFamilyEditor();
+
+      // Greetings
+      const gWrap = document.getElementById("greetings-editor");
+      gWrap.innerHTML = "";
+      (inv.greetings || []).forEach((g, idx) => {
         const box = document.createElement("div");
         box.className = "card-box";
         box.innerHTML = `
           <div class="row">
-            <div>
-              <label>Ime</label>
-              <input type="text" data-field="name" value="${g.name.replace(/"/g, "&quot;")}">
-            </div>
-            <div>
-              <label>Podpis</label>
-              <input type="text" data-field="signature" value="${(g.signature || "").replace(/"/g, "&quot;")}">
-            </div>
+            <div><label>Ime</label><input type="text" data-k="name" value="${escapeAttr(g.name)}"></div>
+            <div><label>Podpis</label><input type="text" data-k="signature" value="${escapeAttr(g.signature || "")}"></div>
           </div>
-          <label>Voščilo</label>
-          <textarea data-field="message">${g.message}</textarea>
-          <div style="margin-top:0.75rem;display:flex;gap:0.75rem;flex-wrap:wrap;align-items:center;">
-            <label style="margin:0;">Dodaj fotko / avdio / video:
-              <input type="file" accept="image/*,audio/*,video/*" data-media-idx="${idx}" style="margin-left:0.4rem;">
+          <label>Besedilo voščila</label>
+          <textarea data-k="message">${escapeHtml(g.message || "")}</textarea>
+          <div class="actions" style="margin-top:0.65rem;">
+            <label style="margin:0;">Video / avdio / fotka:
+              <input type="file" accept="image/*,audio/*,video/*" data-up="${idx}" style="margin-left:0.4rem;">
             </label>
-            <button type="button" class="btn btn-ghost" data-clear-idx="${idx}" ${g.media ? "" : "hidden"}>Odstrani prilogo</button>
+            <button type="button" class="btn btn-ghost" data-clr="${idx}" ${g.media ? "" : "hidden"}>Odstrani prilogo</button>
           </div>
-          <div class="preview-media" data-preview-idx="${idx}"></div>
+          <div class="preview-media" data-prev="${idx}"></div>
         `;
+        box.querySelector('[data-k="name"]').oninput = (e) => { g.name = e.target.value; g.initial = g.name.trim().charAt(0).toUpperCase() || g.initial; };
+        box.querySelector('[data-k="signature"]').oninput = (e) => { g.signature = e.target.value; };
+        box.querySelector('[data-k="message"]').oninput = (e) => { g.message = e.target.value; };
+        const prev = box.querySelector(`[data-prev="${idx}"]`);
+        const clr = box.querySelector(`[data-clr="${idx}"]`);
+        renderMediaPreview(prev, g.media, null);
+        box.querySelector(`[data-up="${idx}"]`).onchange = async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const out = await encryptMediaUpload(f, `greeting-${g.id || idx}-${Date.now()}`);
+          g.media = out.ref;
+          clr.hidden = false;
+          renderMediaPreview(prev, g.media, out.previewUrl);
+        };
+        clr.onclick = () => { delete g.media; clr.hidden = true; prev.innerHTML = ""; };
+        gWrap.appendChild(box);
+      });
 
-        box.querySelector('[data-field="name"]').addEventListener("input", (e) => {
-          g.name = e.target.value;
-          g.initial = g.name.trim().charAt(0).toUpperCase() || g.initial;
-        });
-        box.querySelector('[data-field="signature"]').addEventListener("input", (e) => { g.signature = e.target.value; });
-        box.querySelector('[data-field="message"]').addEventListener("input", (e) => { g.message = e.target.value; });
+      // Year 37
+      inv.year37 = inv.year37 || { enabled: true, kicker: "KRONIKA", title: "Tvoje leto 37", subtitle: "", months: [] };
+      document.getElementById("year37-enabled").checked = inv.year37.enabled !== false;
+      const mWrap = document.getElementById("months-editor");
+      mWrap.innerHTML = "";
+      inv.year37.months.forEach((m, idx) => {
+        const box = document.createElement("div");
+        box.className = "card-box";
+        box.innerHTML = `
+          <label>${String(m.num || idx + 1).padStart(2, "0")} · ${escapeHtml(m.month)}</label>
+          <textarea data-mc="${idx}" style="min-height:64px;" placeholder="Kaj se je dogajalo v tem mesecu ...">${escapeHtml(m.caption || "")}</textarea>
+          <div class="actions" style="margin-top:0.5rem;">
+            <input type="file" accept="image/*" data-mup="${idx}" style="font-size:0.78rem;max-width:210px;">
+            <button type="button" class="btn btn-ghost" style="padding:0.35rem 0.65rem;font-size:0.75rem;" data-mclr="${idx}" ${m.media ? "" : "hidden"}>Briši sliko</button>
+          </div>
+          <div class="preview-media" data-mprev="${idx}"></div>
+        `;
+        box.querySelector(`[data-mc="${idx}"]`).oninput = (e) => { m.caption = e.target.value; };
+        const prev = box.querySelector(`[data-mprev="${idx}"]`);
+        const clr = box.querySelector(`[data-mclr="${idx}"]`);
+        renderMediaPreview(prev, m.media, null);
+        box.querySelector(`[data-mup="${idx}"]`).onchange = async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const out = await encryptMediaUpload(f, `year37-${m.id || idx + 1}-${Date.now()}`);
+          m.media = out.ref;
+          clr.hidden = false;
+          renderMediaPreview(prev, m.media, out.previewUrl);
+        };
+        clr.onclick = () => { delete m.media; clr.hidden = true; prev.innerHTML = ""; };
+        mWrap.appendChild(box);
+      });
 
-        const previewEl = box.querySelector(`[data-preview-idx="${idx}"]`);
-        const clearBtn = box.querySelector(`[data-clear-idx="${idx}"]`);
+      // Chapters
+      const cWrap = document.getElementById("chapters-editor");
+      cWrap.innerHTML = "";
+      (inv.chapters || []).forEach((ch) => {
+        const box = document.createElement("div");
+        box.className = "card-box";
+        box.innerHTML = `
+          <div class="row">
+            <div><label>Poglavje ${escapeHtml(ch.numeral)} — čas odklepanja (ISO)</label><input type="text" data-u value="${escapeAttr(ch.unlockAt)}"></div>
+            <div><label>Oznaka ure</label><input type="text" data-l value="${escapeAttr(ch.unlockLabel)}"></div>
+          </div>
+          <label>Razkrit naslov</label>
+          <input type="text" data-t value="${escapeAttr(ch.reveal.title)}" style="margin-bottom:0.55rem;">
+          <label>Razkrit opis</label>
+          <textarea data-d style="min-height:64px;">${escapeHtml(ch.reveal.description)}</textarea>
+        `;
+        box.querySelector("[data-u]").oninput = (e) => { ch.unlockAt = e.target.value; };
+        box.querySelector("[data-l]").oninput = (e) => { ch.unlockLabel = e.target.value; };
+        box.querySelector("[data-t]").oninput = (e) => { ch.reveal.title = e.target.value; };
+        box.querySelector("[data-d]").oninput = (e) => { ch.reveal.description = e.target.value; };
+        cWrap.appendChild(box);
+      });
 
-        function refreshPreview() {
-          previewEl.innerHTML = "";
-          clearBtn.hidden = !g.media;
-          if (!g.media) return;
-          if (g.media.kind === "image") {
-            previewEl.innerHTML = `<img src="${g.media.dataUrl}" alt="">`;
-          } else if (g.media.kind === "audio") {
-            previewEl.innerHTML = `<audio controls src="${g.media.dataUrl}"></audio>`;
-          } else if (g.media.kind === "video") {
-            previewEl.innerHTML = `<video controls playsinline src="${g.media.dataUrl}"></video>`;
-          }
-        }
-        refreshPreview();
+      // Reasons 38
+      inv.reasons38 = inv.reasons38 || { enabled: false, kicker: "38 MALIH STVARI", title: "Zakaj si naša najljubša", items: [] };
+      document.getElementById("reasons-enabled").checked = Boolean(inv.reasons38.enabled);
+      document.getElementById("reasons-text").value = (inv.reasons38.items || []).join("\n");
+    }
 
-        box.querySelector(`[data-media-idx="${idx}"]`).addEventListener("change", async (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
-          if (file.type.startsWith("image/")) {
-            const dataUrl = await compressImage(file);
-            g.media = { kind: "image", mime: "image/jpeg", dataUrl };
-          } else if (file.type.startsWith("audio/")) {
-            const dataUrl = await readAsDataUrl(file);
-            g.media = { kind: "audio", mime: file.type, dataUrl };
-          } else if (file.type.startsWith("video/")) {
-            const dataUrl = await readAsDataUrl(file);
-            g.media = { kind: "video", mime: file.type, dataUrl };
-          }
-          refreshPreview();
-        });
-
-        clearBtn.addEventListener("click", () => {
-          delete g.media;
-          refreshPreview();
-        });
-
-        container.appendChild(box);
+    function renderFamilyEditor() {
+      inv.familyPhotos = inv.familyPhotos || [];
+      const wrap = document.getElementById("family-editor");
+      wrap.innerHTML = "";
+      inv.familyPhotos.forEach((fp, idx) => {
+        const box = document.createElement("div");
+        box.className = "card-box";
+        box.innerHTML = `
+          <div class="actions" style="justify-content:space-between;margin-bottom:0.5rem;">
+            <input type="file" accept="image/*" data-fup="${idx}">
+            <button type="button" class="btn btn-ghost" data-fdel="${idx}">Odstrani</button>
+          </div>
+          <input type="text" data-fcap="${idx}" placeholder="Kratek podnapis ..." value="${escapeAttr(fp.caption || "")}">
+          <div class="preview-media" data-fprev="${idx}"></div>
+        `;
+        const prev = box.querySelector(`[data-fprev="${idx}"]`);
+        renderMediaPreview(prev, fp.media, null);
+        box.querySelector(`[data-fcap="${idx}"]`).oninput = (e) => { fp.caption = e.target.value; };
+        box.querySelector(`[data-fup="${idx}"]`).onchange = async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const out = await encryptMediaUpload(f, `family-${idx + 1}-${Date.now()}`);
+          fp.media = out.ref;
+          renderMediaPreview(prev, fp.media, out.previewUrl);
+        };
+        box.querySelector(`[data-fdel="${idx}"]`).onclick = () => {
+          inv.familyPhotos.splice(idx, 1);
+          renderFamilyEditor();
+        };
+        wrap.appendChild(box);
       });
     }
 
-    document.getElementById("load-btn").addEventListener("click", async () => {
+    document.getElementById("add-family-btn").onclick = () => {
+      inv.familyPhotos = inv.familyPhotos || [];
+      inv.familyPhotos.push({ caption: "" });
+      renderFamilyEditor();
+    };
+
+    document.getElementById("hero-photo-input").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const out = await encryptMediaUpload(f, `hero-${Date.now()}`);
+      inv.hero.media = out.ref;
+      document.getElementById("hero-photo-clear").hidden = false;
+      renderMediaPreview(document.getElementById("hero-photo-preview"), inv.hero.media, out.previewUrl);
+    };
+
+    document.getElementById("hero-photo-clear").onclick = () => {
+      delete inv.hero.media;
+      document.getElementById("hero-photo-clear").hidden = true;
+      document.getElementById("hero-photo-preview").innerHTML = "";
+    };
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => (p.hidden = true));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).hidden = false;
+      };
+    });
+
+    document.getElementById("open-dir-btn").onclick = async () => {
       const status = document.getElementById("load-status");
-      status.className = "status";
-      const file = document.getElementById("vault-file").files[0];
-      const code1 = document.getElementById("code1").value;
-      const code2 = document.getElementById("code2").value;
-      if (!file || !code1.trim()) {
+      if (!window.showDirectoryPicker) {
         status.className = "status err";
-        status.textContent = "Izberi datoteko vault.json in vpiši vsaj dostopno kodo (Layer 1).";
+        status.textContent = "Ta brskalnik ne podpira izbire mape — uporabi Chrome/Edge ali klikni 'izberi samo vault.json'.";
         return;
       }
       try {
-        rawVault = JSON.parse(await file.text());
-        decryptedInv = await decryptBlob(rawVault.invitation, code1);
-        decryptedSec = code2.trim() ? await decryptBlob(rawVault.secrets, code2) : null;
-
-        document.getElementById("hero-title").value = decryptedInv.hero.title;
-        document.getElementById("hero-message").value = decryptedInv.hero.message;
-        document.getElementById("hero-subnote").value = decryptedInv.hero.subnote || "";
-        renderGreetingsEditor();
-        document.getElementById("editor-area").hidden = false;
-        status.className = "status ok";
-        status.textContent = "Odklenjeno! Spodaj lahko urediš besedila in priloge.";
+        dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        const fh = await dirHandle.getFileHandle("vault.json");
+        const text = await (await fh.getFile()).text();
+        await initEditorFromVault(text);
       } catch (err) {
         status.className = "status err";
-        status.textContent = "Napaka pri odklepanju — preveri kodi in datoteko.";
+        status.textContent = "Odklepanje mape ni uspelo: " + err.message;
       }
-    });
+    };
 
-    document.getElementById("export-btn").addEventListener("click", async () => {
-      const status = document.getElementById("export-status");
+    document.getElementById("vault-file").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      dirHandle = null;
+      try {
+        await initEditorFromVault(await f.text());
+      } catch {
+        const status = document.getElementById("load-status");
+        status.className = "status err";
+        status.textContent = "Napačna koda ali neveljavna datoteka vault.json.";
+      }
+    };
+
+    function syncFieldsBeforeExport() {
+      inv.hero.title = document.getElementById("hero-title").value;
+      inv.hero.message = document.getElementById("hero-message").value;
+      inv.hero.subnote = document.getElementById("hero-subnote").value;
+      inv.hero.photoCaption = document.getElementById("hero-photo-caption").value;
+      inv.year37.enabled = document.getElementById("year37-enabled").checked;
+      inv.reasons38.enabled = document.getElementById("reasons-enabled").checked;
+      inv.reasons38.items = document.getElementById("reasons-text").value.split("\n").map((s) => s.trim()).filter(Boolean);
+    }
+
+    async function buildFinalVault() {
+      syncFieldsBeforeExport();
       const code1 = document.getElementById("code1").value;
       const code2 = document.getElementById("code2").value;
-      decryptedInv.hero.title = document.getElementById("hero-title").value;
-      decryptedInv.hero.message = document.getElementById("hero-message").value;
-      decryptedInv.hero.subnote = document.getElementById("hero-subnote").value;
+      return {
+        v: 2,
+        invitation: await encryptJson(inv, code1),
+        host: code2.trim() ? await encryptJson(hostObj, code2) : (rawVault.host || rawVault.secrets),
+      };
+    }
 
+    document.getElementById("save-dir-btn").onclick = async () => {
+      const status = document.getElementById("export-status");
       status.className = "status";
-      status.textContent = "Šifriram ...";
+      status.textContent = "Šifriram in shranjujem v mapo docs/ ...";
       try {
-        const newVault = {
-          v: 1,
-          invitation: await encryptJson(decryptedInv, code1),
-          secrets: decryptedSec && code2.trim() ? await encryptJson(decryptedSec, code2) : rawVault.secrets,
-        };
-        const blob = new Blob([JSON.stringify(newVault, null, 2)], { type: "application/json" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = "vault.json";
-        a.click();
-        URL.revokeObjectURL(a.href);
+        const vault = await buildFinalVault();
+        const vfh = await dirHandle.getFileHandle("vault.json", { create: true });
+        const vw = await vfh.createWritable();
+        await vw.write(JSON.stringify(vault, null, 2));
+        await vw.close();
+
+        if (pendingEncryptedBlobs.size > 0) {
+          const mediaDir = await dirHandle.getDirectoryHandle("media", { create: true });
+          for (const [fname, bytes] of pendingEncryptedBlobs.entries()) {
+            const mfh = await mediaDir.getFileHandle(fname, { create: true });
+            const mw = await mfh.createWritable();
+            await mw.write(bytes);
+            await mw.close();
+          }
+        }
         status.className = "status ok";
-        status.textContent = "Preneseno! Zamenjaj docs/vault.json na GitHubu.";
+        status.textContent = `Shranjeno! vault.json + ${pendingEncryptedBlobs.size} šifriranih medijskih datotek v docs/media/. Zdaj naredi samo še git push (ali naloži na GitHub).`;
       } catch (err) {
         status.className = "status err";
-        status.textContent = "Šifriranje ni uspelo: " + err.message;
+        status.textContent = "Napaka pri shranjevanju: " + err.message;
       }
-    });
+    };
+
+    document.getElementById("download-all-btn").onclick = async () => {
+      const status = document.getElementById("export-status");
+      status.className = "status";
+      status.textContent = "Pripravljam prenose ...";
+      try {
+        const vault = await buildFinalVault();
+        triggerDownload(new Blob([JSON.stringify(vault, null, 2)], { type: "application/json" }), "vault.json");
+        for (const [fname, bytes] of pendingEncryptedBlobs.entries()) {
+          triggerDownload(new Blob([bytes], { type: "application/octet-stream" }), fname);
+        }
+        status.className = "status ok";
+        status.textContent = `Preneseno: vault.json (v docs/) ter ${pendingEncryptedBlobs.size} .enc datotek (v docs/media/).`;
+      } catch (err) {
+        status.className = "status err";
+        status.textContent = "Napaka: " + err.message;
+      }
+    };
+
+    function triggerDownload(blob, filename) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    function escapeHtml(s) { return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    function escapeAttr(s) { return escapeHtml(s).replace(/"/g, "&quot;"); }
   </script>
 </body>
 </html>

@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """
-Encrypts a private invitation JSON payload (layer 1: invitation + kids wishes + optional media;
-layer 2: hidden destination reveal) into docs/vault.json using AES-256-GCM + PBKDF2-HMAC-SHA256.
-Compatible 1:1 with the browser Web Crypto API in docs/app.js.
+v2 Encryptor for the private invitation site.
+- Encrypts text/manifests into docs/vault.json (AES-256-GCM + PBKDF2-HMAC-SHA256, 200k iter).
+- Encrypts any referenced local media files (images, audio, video) into lazy-loaded
+  raw binary blobs at docs/media/<id>.enc ([12-byte IV || AES-256-GCM ciphertext])
+  using a random 256-bit mediaKey stored inside the encrypted Layer-1 payload.
 """
 import argparse
 import base64
 import json
 import mimetypes
 import os
+import re
 from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -43,57 +46,102 @@ def encrypt_json(obj: dict, passcode: str) -> dict:
     }
 
 
-def inline_media(payload: dict, base_dir: Path) -> dict:
-    """Optionally inline local media files referenced by mediaFile into data URLs before encrypting."""
-    for card in payload.get("greetings", []):
-        media_file = card.pop("mediaFile", None)
-        if media_file:
-            p = (base_dir / media_file).resolve()
-            if p.exists() and p.is_file():
-                mime, _ = mimetypes.guess_type(str(p))
-                mime = mime or "application/octet-stream"
-                raw = p.read_bytes()
-                b64 = base64.b64encode(raw).decode("ascii")
-                if mime.startswith("image/"):
-                    kind = "image"
-                elif mime.startswith("audio/"):
-                    kind = "audio"
-                elif mime.startswith("video/"):
-                    kind = "video"
-                else:
-                    kind = "file"
-                card["media"] = {
-                    "kind": kind,
-                    "mime": mime,
-                    "dataUrl": f"data:{mime};base64,{b64}",
-                }
-    return payload
+def slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9_-]+", "-", text.lower()).strip("-") or "item"
+
+
+def encrypt_media_file(
+    file_path: Path,
+    media_id: str,
+    media_key: bytes,
+    media_out_dir: Path,
+) -> dict:
+    mime, _ = mimetypes.guess_type(str(file_path))
+    mime = mime or "application/octet-stream"
+    if mime.startswith("image/"):
+        kind = "image"
+    elif mime.startswith("audio/"):
+        kind = "audio"
+    elif mime.startswith("video/"):
+        kind = "video"
+    else:
+        kind = "file"
+
+    raw = file_path.read_bytes()
+    iv = os.urandom(12)
+    ct = AESGCM(media_key).encrypt(iv, raw, None)
+
+    media_out_dir.mkdir(parents=True, exist_ok=True)
+    enc_name = f"{slugify(media_id)}.enc"
+    (media_out_dir / enc_name).write_bytes(iv + ct)
+
+    return {
+        "id": slugify(media_id),
+        "kind": kind,
+        "mime": mime,
+        "path": f"media/{enc_name}",
+        "bytes": len(raw),
+    }
+
+
+def process_media_refs(invitation: dict, base_dir: Path, media_key: bytes, media_out_dir: Path) -> None:
+    def maybe_encrypt(holder: dict, prefix: str) -> None:
+        media_file = holder.pop("mediaFile", None)
+        if not media_file:
+            return
+        p = (base_dir / media_file).resolve()
+        if p.exists() and p.is_file():
+            holder["media"] = encrypt_media_file(p, prefix, media_key, media_out_dir)
+
+    if isinstance(invitation.get("hero"), dict):
+        maybe_encrypt(invitation["hero"], "hero-photo")
+
+    for idx, g in enumerate(invitation.get("greetings", [])):
+        maybe_encrypt(g, f"greeting-{g.get('id', idx)}")
+
+    year37 = invitation.get("year37")
+    if isinstance(year37, dict):
+        for idx, m in enumerate(year37.get("months", [])):
+            maybe_encrypt(m, f"year37-{m.get('id', idx + 1)}")
+
+    for idx, f in enumerate(invitation.get("familyPhotos", [])):
+        maybe_encrypt(f, f"family-{idx + 1}")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Encrypt private invitation vault.")
+    parser = argparse.ArgumentParser(description="Encrypt private invitation vault (v2).")
     parser.add_argument("--input", required=True, help="Path to local plaintext JSON config")
     parser.add_argument("--output", default="docs/vault.json", help="Output encrypted vault path")
-    parser.add_argument("--code1", required=True, help="Layer 1 passcode (printed on card)")
-    parser.add_argument("--code2", required=True, help="Layer 2 passcode (location reveal)")
+    parser.add_argument("--code1", required=True, help="Layer 1 access passcode")
+    parser.add_argument("--code2", required=True, help="Host override passcode")
     args = parser.parse_args()
 
     in_path = Path(args.input).resolve()
-    data = json.loads(in_path.read_text(encoding="utf-8"))
+    out_path = Path(args.output).resolve()
+    media_out_dir = out_path.parent / "media"
 
-    invitation = inline_media(data["invitation"], in_path.parent)
-    secrets = data["secrets"]
+    data = json.loads(in_path.read_text(encoding="utf-8"))
+    invitation = data["invitation"]
+
+    if invitation.get("mediaKey"):
+        media_key = base64.b64decode(invitation["mediaKey"])
+    else:
+        media_key = os.urandom(32)
+        invitation["mediaKey"] = base64.b64encode(media_key).decode("ascii")
+
+    process_media_refs(invitation, in_path.parent, media_key, media_out_dir)
+
+    host_payload = data.get("host", {"ok": True})
 
     vault = {
-        "v": 1,
+        "v": 2,
         "invitation": encrypt_json(invitation, args.code1),
-        "secrets": encrypt_json(secrets, args.code2),
+        "host": encrypt_json(host_payload, args.code2),
     }
 
-    out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(vault, indent=2), encoding="utf-8")
-    print(f"Encrypted vault written to {out_path} ({out_path.stat().st_size} bytes)")
+    print(f"Encrypted v2 vault written to {out_path} ({out_path.stat().st_size} bytes)")
 
 
 if __name__ == "__main__":

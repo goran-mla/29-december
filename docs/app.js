@@ -1,42 +1,55 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY_CODE1 = "inv_2912_code1";
-  const STORAGE_KEY_PACK = "inv_2912_packing_v1";
-  const STORAGE_KEY_OPENED = "inv_2912_opened_cards_v1";
+  const STORAGE_KEY_CODE1 = "inv_2912_code1_v2";
+  const STORAGE_KEY_PACK = "inv_2912_packing_v2";
+  const STORAGE_KEY_OPENED = "inv_2912_opened_cards_v2";
+  const SESSION_AGE_OK = "inv_2912_age_ok";
+  const SESSION_HOST_OK = "inv_2912_host_ok";
 
   let vaultCache = null;
+  let invitationData = null;
+  let mediaCryptoKey = null;
+  let mediaUrlCache = new Map();
+  let mediaObserver = null;
   let countdownTimer = null;
+  let simulatedNowMs = null; // null = real wall clock
+  let lastUnlockedCount = -1;
 
   const els = {
     body: document.body,
     lockScreen: document.getElementById("lock-screen"),
-    lockFrame: document.querySelector(".lock-frame"),
+    lockFrame: document.getElementById("lock-frame"),
+    ageGate: document.getElementById("age-gate"),
+    ageYesBtn: document.getElementById("age-yes-btn"),
+    ageNoBtn: document.getElementById("age-no-btn"),
+    ageError: document.getElementById("age-error"),
+    codeGate: document.getElementById("code-gate"),
     unlockForm: document.getElementById("unlock-form"),
     accessCode: document.getElementById("access-code"),
     unlockBtn: document.getElementById("unlock-btn"),
     lockError: document.getElementById("lock-error"),
     invitationView: document.getElementById("invitation-view"),
-    relockBtn: document.getElementById("relock-btn"),
     topDate: document.getElementById("top-date"),
+    navYear37: document.getElementById("nav-year37"),
+    relockBtn: document.getElementById("relock-btn"),
     heroKicker: document.getElementById("hero-kicker"),
     heroTitle: document.getElementById("hero-title"),
     heroMessage: document.getElementById("hero-message"),
     heroSubnote: document.getElementById("hero-subnote"),
+    heroPhotoWrap: document.getElementById("hero-photo-wrap"),
+    heroPhotoSlot: document.getElementById("hero-photo-slot"),
+    heroPhotoCaption: document.getElementById("hero-photo-caption"),
+    cdKicker: document.getElementById("countdown-kicker"),
     cdDays: document.getElementById("cd-days"),
     cdHours: document.getElementById("cd-hours"),
     cdMins: document.getElementById("cd-mins"),
     cdSecs: document.getElementById("cd-secs"),
-    cdGrid: document.getElementById("countdown-grid"),
     cdCaption: document.getElementById("countdown-caption"),
-    greetingsKicker: document.getElementById("greetings-kicker"),
-    greetingsHeading: document.getElementById("greetings-heading"),
-    greetingsSubtitle: document.getElementById("greetings-subtitle"),
-    greetingsGrid: document.getElementById("greetings-grid"),
-    timelineKicker: document.getElementById("timeline-kicker"),
-    timelineHeading: document.getElementById("timeline-heading"),
-    timelineSubtitle: document.getElementById("timeline-subtitle"),
-    timelineList: document.getElementById("timeline-list"),
+    chaptersKicker: document.getElementById("chapters-kicker"),
+    chaptersHeading: document.getElementById("chapters-heading"),
+    chaptersSubtitle: document.getElementById("chapters-subtitle"),
+    chaptersList: document.getElementById("chapters-list"),
     packingKicker: document.getElementById("packing-kicker"),
     packingHeading: document.getElementById("packing-heading"),
     packingSubtitle: document.getElementById("packing-subtitle"),
@@ -44,24 +57,45 @@
     packingProgressLabel: document.getElementById("packing-progress-label"),
     packingProgressBar: document.getElementById("packing-progress-bar"),
     packingResetBtn: document.getElementById("packing-reset-btn"),
-    secretForm: document.getElementById("secret-form"),
-    secretCode: document.getElementById("secret-code"),
-    secretBtn: document.getElementById("secret-btn"),
-    secretError: document.getElementById("secret-error"),
-    secretLocked: document.getElementById("secret-locked"),
-    secretUnlocked: document.getElementById("secret-unlocked"),
-    secretIntro: document.getElementById("secret-intro"),
-    secretStops: document.getElementById("secret-stops"),
+    greetingsKicker: document.getElementById("greetings-kicker"),
+    greetingsHeading: document.getElementById("greetings-heading"),
+    greetingsSubtitle: document.getElementById("greetings-subtitle"),
+    greetingsGrid: document.getElementById("greetings-grid"),
+    year37Wrap: document.getElementById("year37-section-wrap"),
+    year37Kicker: document.getElementById("year37-kicker"),
+    year37Heading: document.getElementById("year37-heading"),
+    year37Subtitle: document.getElementById("year37-subtitle"),
+    year37Grid: document.getElementById("year37-grid"),
+    familyWrap: document.getElementById("family-section-wrap"),
+    familyKicker: document.getElementById("family-kicker"),
+    familyHeading: document.getElementById("family-heading"),
+    familyGrid: document.getElementById("family-grid"),
+    reasonsWrap: document.getElementById("reasons-section-wrap"),
+    reasonsKicker: document.getElementById("reasons-kicker"),
+    reasonsHeading: document.getElementById("reasons-heading"),
+    reasonsCounter: document.getElementById("reasons-counter"),
+    reasonsQuote: document.getElementById("reasons-quote"),
+    reasonsPrev: document.getElementById("reasons-prev"),
+    reasonsNext: document.getElementById("reasons-next"),
     footerClosing: document.getElementById("footer-closing"),
     footerSignature: document.getElementById("footer-signature"),
+    hostModal: document.getElementById("host-modal"),
+    hostForm: document.getElementById("host-form"),
+    hostCode: document.getElementById("host-code"),
+    hostError: document.getElementById("host-error"),
+    hostClose: document.getElementById("host-close"),
+    hostBar: document.getElementById("host-bar"),
+    hostBarButtons: document.getElementById("host-bar-buttons"),
+    hostExitBtn: document.getElementById("host-exit-btn"),
     lightbox: document.getElementById("lightbox"),
     lightboxImg: document.getElementById("lightbox-img"),
+    lightboxCaption: document.getElementById("lightbox-caption"),
     lightboxClose: document.getElementById("lightbox-close"),
     confettiCanvas: document.getElementById("confetti-canvas"),
   };
 
   /* -------------------------------------------------------
-     Web Crypto AES-256-GCM + PBKDF2-HMAC-SHA256 Decryption
+     Web Crypto AES-256-GCM + PBKDF2-HMAC-SHA256
      ------------------------------------------------------- */
   function b64ToBytes(b64) {
     const bin = atob(b64);
@@ -97,14 +131,42 @@
       key,
       b64ToBytes(blob.ct)
     );
-    const jsonText = new TextDecoder().decode(decrypted);
-    return JSON.parse(jsonText);
+    return JSON.parse(new TextDecoder().decode(decrypted));
+  }
+
+  async function importMediaKey(b64Key) {
+    if (!b64Key) return null;
+    return crypto.subtle.importKey(
+      "raw",
+      b64ToBytes(b64Key),
+      { name: "AES-GCM" },
+      false,
+      ["decrypt"]
+    );
+  }
+
+  async function resolveMediaUrl(media) {
+    if (!media) return null;
+    if (media.dataUrl) return media.dataUrl;
+    if (!media.path || !mediaCryptoKey) return null;
+    if (mediaUrlCache.has(media.path)) return mediaUrlCache.get(media.path);
+
+    const res = await fetch(media.path, { cache: "force-cache" });
+    if (!res.ok) throw new Error("Media fetch failed");
+    const buf = new Uint8Array(await res.arrayBuffer());
+    const iv = buf.slice(0, 12);
+    const ct = buf.slice(12);
+    const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, mediaCryptoKey, ct);
+    const blob = new Blob([plainBuf], { type: media.mime || "application/octet-stream" });
+    const objUrl = URL.createObjectURL(blob);
+    mediaUrlCache.set(media.path, objUrl);
+    return objUrl;
   }
 
   async function loadVault() {
     if (vaultCache) return vaultCache;
     const res = await fetch("vault.json", { cache: "no-store" });
-    if (!res.ok) throw new Error("Ni mogoče naložiti šifrirane vsebine.");
+    if (!res.ok) throw new Error("Ni mogoče naložiti vsebine.");
     vaultCache = await res.json();
     return vaultCache;
   }
@@ -131,8 +193,7 @@
     const palette = ["#9A7B4F", "#C5A87E", "#E6D7BE", "#161614", "#B89A6D"];
 
     function burst(originX, originY) {
-      const count = 42;
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < 42; i++) {
         const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
         const speed = 2.6 + Math.random() * 4.4;
         particles.push({
@@ -173,35 +234,71 @@
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       }
-      if (particles.length > 0) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        rafId = null;
-      }
+      if (particles.length > 0) rafId = requestAnimationFrame(tick);
+      else rafId = null;
     }
 
     return { burst };
   })();
 
   /* -------------------------------------------------------
-     Countdown
+     Age Gate -> Code Gate Flow
      ------------------------------------------------------- */
-  function startCountdown(isoTarget, captionText, doneText) {
-    if (countdownTimer) clearInterval(countdownTimer);
-    const targetMs = new Date(isoTarget).getTime();
-    els.cdCaption.textContent = captionText;
+  function showCodeGate(focusInput = true) {
+    els.ageGate.hidden = true;
+    els.codeGate.hidden = false;
+    try {
+      sessionStorage.setItem(SESSION_AGE_OK, "1");
+    } catch {
+      // ignore
+    }
+    if (focusInput) {
+      setTimeout(() => els.accessCode.focus(), 60);
+    }
+  }
 
-    function update() {
-      const diff = targetMs - Date.now();
-      if (diff <= 0) {
-        els.cdDays.textContent = "00";
-        els.cdHours.textContent = "00";
-        els.cdMins.textContent = "00";
-        els.cdSecs.textContent = "00";
-        els.cdCaption.textContent = doneText || "Čas je za odhod — uživajta!";
-        clearInterval(countdownTimer);
-        return;
-      }
+  els.ageYesBtn.addEventListener("click", () => {
+    els.ageError.textContent = "";
+    showCodeGate(true);
+  });
+
+  els.ageNoBtn.addEventListener("click", () => {
+    els.ageError.textContent =
+      "Žal je vstop rezerviran za elitni klub 38+. Poskusi spet, ko boš dovolj zrel/a — ali pa priznaj resnico.";
+    els.lockFrame.classList.remove("shake");
+    void els.lockFrame.offsetWidth;
+    els.lockFrame.classList.add("shake");
+  });
+
+  /* -------------------------------------------------------
+     Time Engine + Progressive Chapter Unlocks
+     ------------------------------------------------------- */
+  function getCurrentNowMs() {
+    return simulatedNowMs !== null ? simulatedNowMs : Date.now();
+  }
+
+  function renderChaptersAndCountdown(burstOnNewUnlock = false) {
+    if (!invitationData || !invitationData.chapters) return;
+
+    const now = getCurrentNowMs();
+    const chapters = invitationData.chapters;
+    let unlockedCount = 0;
+    let nextChapter = null;
+
+    chapters.forEach((ch) => {
+      const unlockMs = Date.parse(ch.unlockAt);
+      if (now >= unlockMs) unlockedCount++;
+      else if (!nextChapter) nextChapter = ch;
+    });
+
+    if (burstOnNewUnlock && lastUnlockedCount !== -1 && unlockedCount > lastUnlockedCount) {
+      confetti.burst(window.innerWidth / 2, 180);
+    }
+    lastUnlockedCount = unlockedCount;
+
+    // Update Countdown to NEXT upcoming unlock
+    if (nextChapter) {
+      const diff = Math.max(0, Date.parse(nextChapter.unlockAt) - now);
       const totalSecs = Math.floor(diff / 1000);
       const days = Math.floor(totalSecs / 86400);
       const hours = Math.floor((totalSecs % 86400) / 3600);
@@ -212,14 +309,150 @@
       els.cdHours.textContent = String(hours).padStart(2, "0");
       els.cdMins.textContent = String(mins).padStart(2, "0");
       els.cdSecs.textContent = String(secs).padStart(2, "0");
+      els.cdKicker.textContent =
+        unlockedCount === 0
+          ? "ODŠTEVANJE DO PRVEGA ODKLEPANJA"
+          : "ODŠTEVANJE DO NASLEDNJEGA POGLAVJA";
+      els.cdCaption.textContent = nextChapter.countdownLabel || `Naslednje odklepanje · ${nextChapter.unlockLabel}`;
+    } else {
+      els.cdDays.textContent = "00";
+      els.cdHours.textContent = "00";
+      els.cdMins.textContent = "00";
+      els.cdSecs.textContent = "00";
+      els.cdKicker.textContent = "VSA POGLAVJA SO ODKLENJENA";
+      els.cdCaption.textContent =
+        invitationData.chaptersMeta.allUnlockedText || "Celotna dogodivščina je razkrita — uživajta!";
     }
 
-    update();
-    countdownTimer = setInterval(update, 1000);
+    // Re-render chapter cards only when lock states actually change
+    const stateKey = `${unlockedCount}-${nextChapter ? nextChapter.id : "done"}`;
+    if (els.chaptersList.dataset.stateKey === stateKey) return;
+    els.chaptersList.dataset.stateKey = stateKey;
+    els.chaptersList.innerHTML = "";
+
+    chapters.forEach((ch) => {
+      const isUnlocked = now >= Date.parse(ch.unlockAt);
+      const isNext = nextChapter && nextChapter.id === ch.id;
+
+      const li = document.createElement("li");
+      li.className = `chapter-card ${isUnlocked ? "is-unlocked" : "is-locked"} ${isNext ? "is-next" : ""}`;
+
+      if (isUnlocked) {
+        const rev = ch.reveal;
+        li.innerHTML = `
+          <div class="chapter-numeral" aria-hidden="true">${escapeHtml(ch.numeral)}</div>
+          <div class="chapter-body">
+            <div class="chapter-head-row">
+              <p class="chapter-time">${escapeHtml(rev.time || ch.unlockLabel)}</p>
+              <span class="chapter-badge open">Odklenjeno</span>
+            </div>
+            <h3 class="chapter-title">${escapeHtml(rev.title)}</h3>
+            <p class="chapter-desc">${escapeHtml(rev.description)}</p>
+            ${
+              rev.address || rev.mapUrl
+                ? `<div class="chapter-meta-row">
+                    <p class="chapter-address">${escapeHtml(rev.address || "")}</p>
+                    ${
+                      rev.mapUrl
+                        ? `<a class="stop-map-link" href="${escapeAttr(rev.mapUrl)}" target="_blank" rel="noopener noreferrer">Zemljevid ↗</a>`
+                        : ""
+                    }
+                   </div>`
+                : ""
+            }
+          </div>
+        `;
+      } else {
+        li.innerHTML = `
+          <div class="chapter-numeral" aria-hidden="true">${escapeHtml(ch.numeral)}</div>
+          <div class="chapter-body">
+            <div class="chapter-head-row">
+              <p class="chapter-time">${escapeHtml(ch.unlockLabel)}</p>
+              <span class="chapter-badge">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                ${isNext ? "Naslednje na vrsti" : "Zaklenjeno"}
+              </span>
+            </div>
+            <h3 class="chapter-title">${escapeHtml(ch.lockedTitle || "Skrivnost")}</h3>
+            <p class="chapter-desc">${escapeHtml(ch.lockedHint || "Odklenilo se bo samodejno ob zapisani uri.")}</p>
+          </div>
+        `;
+      }
+
+      els.chaptersList.appendChild(li);
+    });
+  }
+
+  function startChapterClock() {
+    if (countdownTimer) clearInterval(countdownTimer);
+    renderChaptersAndCountdown(false);
+    countdownTimer = setInterval(() => renderChaptersAndCountdown(true), 1000);
   }
 
   /* -------------------------------------------------------
-     Render Greetings
+     Lazy Media Hydrator (IntersectionObserver + On-Demand)
+     ------------------------------------------------------- */
+  async function hydrateMediaElement(slotEl, media, altText) {
+    if (!slotEl || !media || slotEl.dataset.loaded === "1") return;
+    slotEl.dataset.loaded = "1";
+    slotEl.innerHTML = `<span class="media-loading">Nalagam ...</span>`;
+    try {
+      const url = await resolveMediaUrl(media);
+      if (!url) {
+        slotEl.hidden = true;
+        return;
+      }
+      slotEl.innerHTML = "";
+      if (media.kind === "image") {
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = altText || "";
+        img.addEventListener("click", () => openLightbox(url, altText || ""));
+        slotEl.appendChild(img);
+      } else if (media.kind === "video") {
+        const vid = document.createElement("video");
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.preload = "metadata";
+        vid.src = url;
+        slotEl.appendChild(vid);
+      } else if (media.kind === "audio") {
+        const aud = document.createElement("audio");
+        aud.controls = true;
+        aud.preload = "metadata";
+        aud.src = url;
+        slotEl.appendChild(aud);
+      }
+    } catch {
+      slotEl.innerHTML = `<span class="media-loading">Datoteke ni bilo mogoče naložiti.</span>`;
+    }
+  }
+
+  function observeMediaSlot(slotEl, media, altText) {
+    if (!mediaObserver) {
+      mediaObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              const el = entry.target;
+              mediaObserver.unobserve(el);
+              if (el._mediaRef) hydrateMediaElement(el, el._mediaRef, el._mediaAlt);
+            }
+          });
+        },
+        { rootMargin: "220px" }
+      );
+    }
+    slotEl._mediaRef = media;
+    slotEl._mediaAlt = altText;
+    mediaObserver.observe(slotEl);
+  }
+
+  /* -------------------------------------------------------
+     Render Greetings (Lazy Video/Audio/Photo on Envelope Open)
      ------------------------------------------------------- */
   function getOpenedCards() {
     try {
@@ -266,20 +499,23 @@
       const openDiv = document.createElement("div");
       openDiv.className = "greeting-open";
       openDiv.hidden = !isOpen;
-
-      const mediaHtml = buildMediaHtml(g.media, g.name);
       openDiv.innerHTML = `
         <div class="greeting-open-head">
           <h3 class="greeting-open-name">${escapeHtml(g.name)}</h3>
           <span class="greeting-open-tag">${escapeHtml(g.tag || "Voščilo")}</span>
         </div>
         <p class="greeting-body">${escapeHtml(g.message)}</p>
-        ${mediaHtml}
+        ${g.media ? `<div class="greeting-media"><div class="media-slot"></div></div>` : ""}
         <div class="greeting-footer">
           <span class="greeting-sign">${escapeHtml(g.signature || `— ${g.name}`)}</span>
           <button type="button" class="text-action subtle fold-btn">Zapri kuverto</button>
         </div>
       `;
+
+      const mediaSlot = openDiv.querySelector(".media-slot");
+      if (isOpen && g.media && mediaSlot) {
+        hydrateMediaElement(mediaSlot, g.media, g.name);
+      }
 
       closedBtn.addEventListener("click", () => {
         const rect = closedBtn.getBoundingClientRect();
@@ -289,10 +525,16 @@
         openDiv.hidden = false;
         opened.add(id);
         saveOpenedCards(opened);
+        if (g.media && mediaSlot) {
+          hydrateMediaElement(mediaSlot, g.media, g.name);
+        }
       });
 
-      const foldBtn = openDiv.querySelector(".fold-btn");
-      foldBtn.addEventListener("click", () => {
+      openDiv.querySelector(".fold-btn").addEventListener("click", () => {
+        const vid = openDiv.querySelector("video");
+        const aud = openDiv.querySelector("audio");
+        if (vid) vid.pause();
+        if (aud) aud.pause();
         card.classList.remove("is-open");
         openDiv.hidden = true;
         closedBtn.hidden = false;
@@ -300,61 +542,14 @@
         saveOpenedCards(opened);
       });
 
-      const img = openDiv.querySelector(".greeting-media img");
-      if (img) {
-        img.addEventListener("click", () => {
-          els.lightboxImg.src = img.src;
-          els.lightboxImg.alt = img.alt;
-          els.lightbox.hidden = false;
-        });
-      }
-
       card.appendChild(closedBtn);
       card.appendChild(openDiv);
       els.greetingsGrid.appendChild(card);
     });
   }
 
-  function buildMediaHtml(media, name) {
-    if (!media || !media.dataUrl) return "";
-    if (media.kind === "image") {
-      return `<div class="greeting-media"><img src="${media.dataUrl}" alt="Fotografija — ${escapeHtml(name)}"></div>`;
-    }
-    if (media.kind === "audio") {
-      return `<div class="greeting-media"><audio controls preload="metadata" src="${media.dataUrl}"></audio></div>`;
-    }
-    if (media.kind === "video") {
-      return `<div class="greeting-media"><video controls playsinline preload="metadata" src="${media.dataUrl}"></video></div>`;
-    }
-    return "";
-  }
-
   /* -------------------------------------------------------
-     Render Mystery Timeline
-     ------------------------------------------------------- */
-  function renderTimeline(data) {
-    els.timelineKicker.textContent = data.timelineMeta.kicker;
-    els.timelineHeading.textContent = data.timelineMeta.title;
-    els.timelineSubtitle.textContent = data.timelineMeta.subtitle;
-    els.timelineList.innerHTML = "";
-
-    data.timeline.forEach((step) => {
-      const li = document.createElement("li");
-      li.className = "timeline-item";
-      li.innerHTML = `
-        <div class="timeline-numeral" aria-hidden="true">${escapeHtml(step.numeral)}</div>
-        <div class="timeline-content">
-          <p class="timeline-time">${escapeHtml(step.time)}</p>
-          <h3 class="timeline-title">${escapeHtml(step.title)}</h3>
-          <p class="timeline-desc">${escapeHtml(step.description)}</p>
-        </div>
-      `;
-      els.timelineList.appendChild(li);
-    });
-  }
-
-  /* -------------------------------------------------------
-     Render Interactive Packing Checklist
+     Render Packing Checklist
      ------------------------------------------------------- */
   function loadPackingState() {
     try {
@@ -467,55 +662,228 @@
   }
 
   /* -------------------------------------------------------
-     Render Layer 2 Secret Locations
+     Render Year 37 Chronicle & Optional Family Strip
      ------------------------------------------------------- */
-  function renderSecrets(secrets) {
-    els.secretIntro.textContent = secrets.intro || "";
-    els.secretStops.innerHTML = "";
+  function renderYear37(data) {
+    const y = data.year37;
+    const activeMonths = y && y.enabled !== false
+      ? (y.months || []).filter((m) => (m.caption && m.caption.trim()) || m.media)
+      : [];
 
-    secrets.stops.forEach((stop) => {
-      const div = document.createElement("div");
-      div.className = "stop-card";
-      div.innerHTML = `
-        <div>
-          <p class="stop-time">${escapeHtml(stop.time)}</p>
-          <h3 class="stop-name">${escapeHtml(stop.name)}</h3>
-          <p class="stop-addr">${escapeHtml(stop.address)}</p>
-          <p class="stop-note">${escapeHtml(stop.note)}</p>
+    if (!activeMonths.length) {
+      els.year37Wrap.hidden = true;
+      els.navYear37.hidden = true;
+      return;
+    }
+
+    els.year37Wrap.hidden = false;
+    els.navYear37.hidden = false;
+    els.year37Kicker.textContent = y.kicker || "KRONIKA";
+    els.year37Heading.textContent = y.title || "Leto 37";
+    els.year37Subtitle.textContent = y.subtitle || "";
+    els.year37Grid.innerHTML = "";
+
+    activeMonths.forEach((m, idx) => {
+      const card = document.createElement("article");
+      card.className = "month-card";
+      card.innerHTML = `
+        <div class="month-head">
+          <h3 class="month-name">${escapeHtml(m.month)}</h3>
+          <span class="month-index">${String(m.num || idx + 1).padStart(2, "0")} / 12</span>
         </div>
-        ${
-          stop.mapUrl
-            ? `<a class="stop-map-link" href="${escapeAttr(stop.mapUrl)}" target="_blank" rel="noopener noreferrer">Zemljevid ↗</a>`
-            : ""
-        }
+        ${m.media ? `<div class="media-slot ratio-4-3"></div>` : ""}
+        ${m.caption ? `<p class="month-caption">${escapeHtml(m.caption)}</p>` : ""}
       `;
-      els.secretStops.appendChild(div);
+      if (m.media) {
+        observeMediaSlot(card.querySelector(".media-slot"), m.media, `${m.month} — ${m.caption || ""}`);
+      }
+      els.year37Grid.appendChild(card);
+    });
+  }
+
+  function renderFamilyPhotos(data) {
+    const photos = (data.familyPhotos || []).filter((p) => p.media);
+    if (!photos.length) {
+      els.familyWrap.hidden = true;
+      return;
+    }
+    els.familyWrap.hidden = false;
+    els.familyKicker.textContent = data.familyMeta?.kicker || "NAŠI UTRINKI";
+    els.familyHeading.textContent = data.familyMeta?.title || "Trenutki, ki ostanejo";
+    els.familyGrid.innerHTML = "";
+
+    photos.forEach((p) => {
+      const fig = document.createElement("figure");
+      fig.className = "family-item";
+      fig.innerHTML = `
+        <div class="media-slot ratio-4-3"></div>
+        ${p.caption ? `<figcaption class="media-caption">${escapeHtml(p.caption)}</figcaption>` : ""}
+      `;
+      observeMediaSlot(fig.querySelector(".media-slot"), p.media, p.caption || "");
+      els.familyGrid.appendChild(fig);
+    });
+  }
+
+  function renderReasons(data) {
+    const r = data.reasons38;
+    const list = r && r.enabled !== false ? (r.items || []).filter((s) => s && s.trim()) : [];
+    if (!list.length) {
+      els.reasonsWrap.hidden = true;
+      return;
+    }
+    els.reasonsWrap.hidden = false;
+    els.reasonsKicker.textContent = r.kicker || "38 MALIH STVARI";
+    els.reasonsHeading.textContent = r.title || "Zakaj si naša najljubša";
+
+    let idx = 0;
+    function show() {
+      els.reasonsCounter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(list.length).padStart(2, "0")}`;
+      els.reasonsQuote.textContent = `»${list[idx]}«`;
+    }
+    show();
+
+    els.reasonsPrev.onclick = () => {
+      idx = (idx - 1 + list.length) % list.length;
+      show();
+    };
+    els.reasonsNext.onclick = () => {
+      idx = (idx + 1) % list.length;
+      show();
+    };
+  }
+
+  /* -------------------------------------------------------
+     Host Preview Mode (5-tap on top date or #gostitelj)
+     ------------------------------------------------------- */
+  let dateTapCount = 0;
+  let dateTapTimer = null;
+
+  els.topDate.addEventListener("click", () => {
+    dateTapCount++;
+    clearTimeout(dateTapTimer);
+    if (dateTapCount >= 5) {
+      dateTapCount = 0;
+      openHostAccess();
+    } else {
+      dateTapTimer = setTimeout(() => {
+        dateTapCount = 0;
+      }, 1600);
+    }
+  });
+
+  function openHostAccess() {
+    if (sessionStorage.getItem(SESSION_HOST_OK) === "1") {
+      activateHostBar();
+      return;
+    }
+    els.hostError.textContent = "";
+    els.hostCode.value = "";
+    els.hostModal.hidden = false;
+    setTimeout(() => els.hostCode.focus(), 50);
+  }
+
+  els.hostClose.addEventListener("click", () => {
+    els.hostModal.hidden = true;
+  });
+
+  els.hostForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const code = els.hostCode.value;
+    if (!code.trim()) return;
+    els.hostError.textContent = "";
+    try {
+      const vault = await loadVault();
+      const targetBlob = vault.host || vault.secrets;
+      await decryptBlob(targetBlob, code);
+      sessionStorage.setItem(SESSION_HOST_OK, "1");
+      els.hostModal.hidden = true;
+      activateHostBar();
+    } catch {
+      els.hostError.textContent = "Napačna koda gostitelja.";
+    }
+  });
+
+  function activateHostBar() {
+    if (!invitationData || !invitationData.chapters) return;
+    els.hostBar.hidden = false;
+    els.hostBarButtons.innerHTML = "";
+
+    const presets = [{ label: "Pravi čas", ms: null }];
+    invitationData.chapters.forEach((ch) => {
+      presets.push({
+        label: ch.shortLabel || ch.numeral,
+        ms: Date.parse(ch.unlockAt) + 1000,
+      });
     });
 
-    els.secretLocked.hidden = true;
-    els.secretUnlocked.hidden = false;
-    const rect = els.secretUnlocked.getBoundingClientRect();
-    confetti.burst(rect.left + rect.width / 2, Math.max(120, rect.top + 60));
+    presets.forEach((preset) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "host-chip" + (simulatedNowMs === preset.ms ? " is-active" : "");
+      btn.textContent = preset.label;
+      btn.addEventListener("click", () => {
+        simulatedNowMs = preset.ms;
+        els.chaptersList.dataset.stateKey = "";
+        renderChaptersAndCountdown(true);
+        els.hostBarButtons.querySelectorAll(".host-chip").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+      });
+      els.hostBarButtons.appendChild(btn);
+    });
   }
+
+  els.hostExitBtn.addEventListener("click", () => {
+    simulatedNowMs = null;
+    els.hostBar.hidden = true;
+    els.chaptersList.dataset.stateKey = "";
+    renderChaptersAndCountdown(false);
+  });
 
   /* -------------------------------------------------------
      Render Full Invitation
      ------------------------------------------------------- */
-  function renderInvitation(data, instant = false) {
-    document.title = data.pageTitle || "Vabilo · 29. december";
-    els.topDate.textContent = data.topDate;
+  async function renderInvitation(data, instant = false) {
+    invitationData = data;
+    mediaCryptoKey = await importMediaKey(data.mediaKey);
+
+    document.title = data.pageTitle || "29. december";
+    els.topDate.textContent = data.topDate || "29. DECEMBER 2026";
     els.heroKicker.textContent = data.hero.kicker;
     els.heroTitle.textContent = data.hero.title;
     els.heroMessage.textContent = data.hero.message;
-    els.heroSubnote.textContent = data.hero.subnote || "";
+    if (data.hero.subnote) {
+      els.heroSubnote.textContent = data.hero.subnote;
+      els.heroSubnote.hidden = false;
+    } else {
+      els.heroSubnote.hidden = true;
+    }
 
-    startCountdown(data.countdown.targetIso, data.countdown.caption, data.countdown.doneText);
-    renderGreetings(data);
-    renderTimeline(data);
+    if (data.hero.media) {
+      els.heroPhotoWrap.hidden = false;
+      els.heroPhotoCaption.textContent = data.hero.photoCaption || "";
+      hydrateMediaElement(els.heroPhotoSlot, data.hero.media, data.hero.photoCaption || "");
+    } else {
+      els.heroPhotoWrap.hidden = true;
+    }
+
+    els.chaptersKicker.textContent = data.chaptersMeta.kicker;
+    els.chaptersHeading.textContent = data.chaptersMeta.title;
+    els.chaptersSubtitle.textContent = data.chaptersMeta.subtitle;
+
+    startChapterClock();
     renderPacking(data);
+    renderGreetings(data);
+    renderYear37(data);
+    renderFamilyPhotos(data);
+    renderReasons(data);
 
     els.footerClosing.textContent = data.footer.closing;
     els.footerSignature.textContent = data.footer.signature;
+
+    if (window.location.hash === "#gostitelj" || sessionStorage.getItem(SESSION_HOST_OK) === "1") {
+      if (sessionStorage.getItem(SESSION_HOST_OK) === "1") activateHostBar();
+      else setTimeout(openHostAccess, 500);
+    }
 
     if (instant) {
       els.lockScreen.hidden = true;
@@ -524,7 +892,6 @@
       return;
     }
 
-    // Transition from dark lock screen to alabaster paper
     els.lockScreen.classList.add("is-leaving");
     setTimeout(() => {
       els.lockScreen.hidden = true;
@@ -535,7 +902,7 @@
   }
 
   /* -------------------------------------------------------
-     Unlock Flows
+     Unlock Flow
      ------------------------------------------------------- */
   async function tryUnlockLayer1(code, persist = true) {
     els.lockError.textContent = "";
@@ -550,9 +917,9 @@
           // ignore
         }
       }
-      renderInvitation(data, false);
+      await renderInvitation(data, false);
     } catch {
-      els.lockError.textContent = "Koda se ne ujema. Preveri zapis na vabilu.";
+      els.lockError.textContent = "Dostopna koda se ne ujema. Poskusi znova.";
       els.lockFrame.classList.remove("shake");
       void els.lockFrame.offsetWidth;
       els.lockFrame.classList.add("shake");
@@ -570,34 +937,24 @@
     tryUnlockLayer1(code, true);
   });
 
-  els.secretForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const code = els.secretCode.value;
-    if (!code.trim()) return;
-    els.secretError.textContent = "";
-    els.secretBtn.disabled = true;
-    try {
-      const vault = await loadVault();
-      const secrets = await decryptBlob(vault.secrets, code);
-      renderSecrets(secrets);
-    } catch {
-      els.secretError.textContent = "Ta koda še ni prava — počakaj do 29. decembra v avtu.";
-      els.secretCode.focus();
-      els.secretCode.select();
-    } finally {
-      els.secretBtn.disabled = false;
-    }
-  });
-
   els.relockBtn.addEventListener("click", () => {
     try {
       localStorage.removeItem(STORAGE_KEY_CODE1);
       sessionStorage.removeItem(STORAGE_KEY_OPENED);
+      sessionStorage.removeItem(SESSION_AGE_OK);
+      sessionStorage.removeItem(SESSION_HOST_OK);
     } catch {
       // ignore
     }
     window.location.reload();
   });
+
+  function openLightbox(src, caption) {
+    els.lightboxImg.src = src;
+    els.lightboxImg.alt = caption;
+    els.lightboxCaption.textContent = caption;
+    els.lightbox.hidden = false;
+  }
 
   els.lightboxClose.addEventListener("click", () => {
     els.lightbox.hidden = true;
@@ -608,7 +965,10 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !els.lightbox.hidden) els.lightbox.hidden = true;
+    if (e.key === "Escape") {
+      if (!els.lightbox.hidden) els.lightbox.hidden = true;
+      if (!els.hostModal.hidden) els.hostModal.hidden = true;
+    }
   });
 
   function escapeHtml(str) {
@@ -624,17 +984,17 @@
     return escapeHtml(str);
   }
 
-  /* -------------------------------------------------------
-     Auto-unlock if already unlocked on this device
-     ------------------------------------------------------- */
   async function init() {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CODE1);
       if (saved) {
         const vault = await loadVault();
         const data = await decryptBlob(vault.invitation, saved);
-        renderInvitation(data, true);
+        await renderInvitation(data, true);
         return;
+      }
+      if (sessionStorage.getItem(SESSION_AGE_OK) === "1") {
+        showCodeGate(false);
       }
     } catch {
       try {
