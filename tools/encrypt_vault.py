@@ -94,24 +94,24 @@ def process_media_refs(invitation: dict, base_dir: Path, media_key: bytes, media
             holder["media"] = encrypt_media_file(p, prefix, media_key, media_out_dir)
 
     if isinstance(invitation.get("hero"), dict):
-        maybe_encrypt(invitation["hero"], "hero-photo")
+        maybe_encrypt(invitation["hero"], "h-1")
 
     welcome_audio_file = invitation.pop("welcomeAudioFile", None)
     if welcome_audio_file:
         p = (base_dir / welcome_audio_file).resolve()
         if p.exists() and p.is_file():
-            invitation["welcomeAudio"] = encrypt_media_file(p, "welcome-audio", media_key, media_out_dir)
+            invitation["welcomeAudio"] = encrypt_media_file(p, "w-audio", media_key, media_out_dir)
 
     for idx, g in enumerate(invitation.get("greetings", [])):
-        maybe_encrypt(g, f"greeting-{g.get('id', idx)}")
+        maybe_encrypt(g, f"g-{idx + 1}")
 
     year37 = invitation.get("year37")
     if isinstance(year37, dict):
         for idx, m in enumerate(year37.get("months", [])):
-            maybe_encrypt(m, f"year37-{m.get('id', idx + 1)}")
+            maybe_encrypt(m, f"y-{idx + 1:02d}")
 
     for idx, f in enumerate(invitation.get("familyPhotos", [])):
-        maybe_encrypt(f, f"family-{idx + 1}")
+        maybe_encrypt(f, f"f-{idx + 1}")
 
 
 def main() -> None:
