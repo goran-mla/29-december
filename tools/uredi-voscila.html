@@ -411,7 +411,7 @@
         box.querySelector(`[data-up="${idx}"]`).onchange = async (e) => {
           const f = e.target.files[0];
           if (!f) return;
-          const out = await encryptMediaUpload(f, `greeting-${g.id || idx}-${Date.now()}`);
+          const out = await encryptMediaUpload(f, `g-${idx + 1}-${Date.now()}`);
           g.media = out.ref;
           clr.hidden = false;
           renderMediaPreview(prev, g.media, out.previewUrl);
