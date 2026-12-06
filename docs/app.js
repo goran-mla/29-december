@@ -972,14 +972,70 @@
   });
 
   /* -------------------------------------------------------
+     Smooth Scroll Reveals, Progress Bar & Active Nav Spy
+     ------------------------------------------------------- */
+  let scrollExperienceInit = false;
+
+  function setupScrollExperience() {
+    const progressEl = document.getElementById("scroll-progress");
+    const reveals = document.querySelectorAll(".reveal");
+
+    if ("IntersectionObserver" in window) {
+      const revObs = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("is-visible");
+              revObs.unobserve(entry.target);
+            }
+          });
+        },
+        { threshold: 0.08, rootMargin: "0px 0px -30px 0px" }
+      );
+      reveals.forEach((el) => revObs.observe(el));
+    } else {
+      reveals.forEach((el) => el.classList.add("is-visible"));
+    }
+
+    if (scrollExperienceInit) return;
+    scrollExperienceInit = true;
+
+    const navLinks = [...document.querySelectorAll(".top-nav a[data-section]")];
+    const sections = navLinks
+      .map((a) => ({ link: a, el: document.getElementById(a.dataset.section) }))
+      .filter((item) => item.el);
+
+    function onScroll() {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      if (progressEl && maxScroll > 0) {
+        const pct = Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100));
+        progressEl.style.width = `${pct}%`;
+      }
+      const marker = window.scrollY + 150;
+      let activeId = null;
+      sections.forEach(({ el }) => {
+        if (!el.closest("[hidden]") && el.offsetTop <= marker) {
+          activeId = el.id;
+        }
+      });
+      navLinks.forEach((a) => {
+        a.classList.toggle("is-active", a.dataset.section === activeId);
+      });
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  /* -------------------------------------------------------
      Render Full Invitation
      ------------------------------------------------------- */
   async function renderInvitation(data, instant = false) {
     invitationData = data;
     mediaCryptoKey = await importMediaKey(data.mediaKey);
 
-    document.title = data.pageTitle || "29. december";
-    els.topDate.textContent = data.topDate || "29. DECEMBER 2026";
+    document.title = data.pageTitle || "28. december";
+    els.topDate.textContent = data.topDate || "28. DECEMBER 2026";
     els.heroKicker.textContent = data.hero.kicker;
     els.heroTitle.textContent = data.hero.title;
     els.heroMessage.textContent = data.hero.message;
@@ -1030,6 +1086,7 @@
       els.lockScreen.hidden = true;
       els.body.classList.remove("is-locked");
       els.invitationView.hidden = false;
+      setupScrollExperience();
       return;
     }
 
@@ -1039,6 +1096,8 @@
       els.body.classList.remove("is-locked");
       els.invitationView.hidden = false;
       window.scrollTo({ top: 0, behavior: "instant" });
+      setupScrollExperience();
+      confetti.burst(window.innerWidth / 2, 160);
     }, 420);
   }
 

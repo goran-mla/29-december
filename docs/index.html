@@ -4,13 +4,13 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
-  <meta name="description" content="Zasebno · 29. december">
+  <meta name="description" content="Zasebno · 28. december">
   <meta name="theme-color" content="#141412">
-  <title>29. december · Zasebno</title>
+  <title>28. december · Zasebno</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body class="is-locked">
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
@@ -26,7 +26,7 @@
 
       <!-- STEP 1: AGE GATE -->
       <div id="age-gate" class="gate-step">
-        <p class="lock-kicker">29. DECEMBER · OMEJEN DOSTOP</p>
+        <p class="lock-kicker">28. DECEMBER · OMEJEN DOSTOP</p>
         <h1 class="lock-title">Vstop mlajšim od 38 let prepovedan.</h1>
         <p class="lock-subtitle">Star/a sem 38 let.</p>
 
@@ -41,7 +41,7 @@
 
       <!-- STEP 2: ACCESS CODE -->
       <div id="code-gate" class="gate-step" hidden>
-        <p class="lock-kicker">29. DECEMBER · ZASEBNO</p>
+        <p class="lock-kicker">28. DECEMBER · ZASEBNO</p>
         <h1 class="lock-title">Skoraj tam.</h1>
         <p class="lock-subtitle">Napiši dostopno kodo.</p>
 
@@ -72,24 +72,27 @@
   <!-- UNLOCKED BOUTIQUE EXPERIENCE (Rendered strictly after AES-256-GCM decryption) -->
   <main id="invitation-view" class="invitation-view" hidden>
     <header class="top-bar">
-      <button id="top-date" type="button" class="top-date-btn" title="29. december 2026"></button>
-      <nav class="top-nav" aria-label="Razdelki">
-        <a href="#dogodivscina">Dogodivščina</a>
-        <a href="#voscila">Voščila</a>
-        <a href="#leto-37" id="nav-year37" hidden>Leto 37</a>
-      </nav>
-      <div class="top-actions">
-        <button id="audio-toggle-btn" type="button" class="text-action audio-toggle" hidden aria-pressed="false" title="Predvajaj ali utišaj uvodni zvok">
-          <span class="audio-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span id="audio-toggle-label">Zvok</span>
-        </button>
-        <button id="relock-btn" type="button" class="text-action" title="Zakleni stran na tej napravi">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="11" width="18" height="11" rx="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-          <span>Zakleni</span>
-        </button>
+      <div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+      <div class="top-bar-inner">
+        <button id="top-date" type="button" class="top-date-btn" title="28. december 2026"></button>
+        <nav class="top-nav" aria-label="Razdelki">
+          <a href="#dogodivscina" data-section="dogodivscina">Dogodivščina</a>
+          <a href="#voscila" data-section="voscila">Voščila</a>
+          <a href="#leto-37" id="nav-year37" data-section="leto-37" hidden>Leto 37</a>
+        </nav>
+        <div class="top-actions">
+          <button id="audio-toggle-btn" type="button" class="text-action audio-toggle" hidden aria-pressed="false" title="Predvajaj ali utišaj uvodni zvok">
+            <span class="audio-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span id="audio-toggle-label">Zvok</span>
+          </button>
+          <button id="relock-btn" type="button" class="text-action" title="Zakleni stran na tej napravi">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+            <span>Zakleni</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -260,6 +263,6 @@
     </figure>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
