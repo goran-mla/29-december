@@ -32,6 +32,8 @@
     invitationView: document.getElementById("invitation-view"),
     topDate: document.getElementById("top-date"),
     navYear37: document.getElementById("nav-year37"),
+    audioToggleBtn: document.getElementById("audio-toggle-btn"),
+    audioToggleLabel: document.getElementById("audio-toggle-label"),
     relockBtn: document.getElementById("relock-btn"),
     heroKicker: document.getElementById("hero-kicker"),
     heroTitle: document.getElementById("hero-title"),
@@ -242,6 +244,133 @@
   })();
 
   /* -------------------------------------------------------
+     Encrypted Welcome Audio (iOS/Android Autoplay-Safe Web Audio)
+     ------------------------------------------------------- */
+  const welcomeAudio = (() => {
+    let ctx = null;
+    let decodedBuffer = null;
+    let source = null;
+    let gainNode = null;
+    let isPlaying = false;
+    let loopMode = false;
+    let loadingPromise = null;
+
+    function primeContext() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
+    }
+
+    function updateUi() {
+      if (!els.audioToggleBtn) return;
+      els.audioToggleBtn.classList.toggle("is-playing", isPlaying);
+      els.audioToggleBtn.setAttribute("aria-pressed", String(isPlaying));
+      if (els.audioToggleLabel) {
+        els.audioToggleLabel.textContent = isPlaying ? "Utišaj" : "Zvok";
+      }
+    }
+
+    async function decryptRawBytes(media) {
+      if (media.dataUrl) {
+        const res = await fetch(media.dataUrl);
+        return res.arrayBuffer();
+      }
+      if (!media.path || !mediaCryptoKey) return null;
+      const res = await fetch(media.path, { cache: "force-cache" });
+      if (!res.ok) throw new Error("Welcome audio fetch failed");
+      const buf = new Uint8Array(await res.arrayBuffer());
+      const iv = buf.slice(0, 12);
+      const ct = buf.slice(12);
+      return crypto.subtle.decrypt({ name: "AES-GCM", iv }, mediaCryptoKey, ct);
+    }
+
+    async function prepare(media, loop = false) {
+      if (!media) {
+        els.audioToggleBtn.hidden = true;
+        return;
+      }
+      loopMode = Boolean(loop);
+      els.audioToggleBtn.hidden = false;
+      updateUi();
+
+      if (!loadingPromise) {
+        loadingPromise = (async () => {
+          primeContext();
+          const raw = await decryptRawBytes(media);
+          if (!raw || !ctx) return null;
+          decodedBuffer = await ctx.decodeAudioData(raw.slice(0));
+          return decodedBuffer;
+        })().catch(() => null);
+      }
+      return loadingPromise;
+    }
+
+    function stop() {
+      if (source) {
+        try {
+          source.onended = null;
+          source.stop();
+        } catch {
+          // ignore
+        }
+        source = null;
+      }
+      isPlaying = false;
+      updateUi();
+    }
+
+    async function play(autoStart = false) {
+      if (!invitationData || !invitationData.welcomeAudio) return;
+      primeContext();
+      if (!decodedBuffer) {
+        await prepare(invitationData.welcomeAudio, invitationData.welcomeAudioLoop);
+      }
+      if (!decodedBuffer || !ctx) return;
+      if (ctx.state === "suspended") {
+        try {
+          await ctx.resume();
+        } catch {
+          if (autoStart) return;
+        }
+      }
+      if (ctx.state !== "running") return;
+
+      stop();
+      gainNode = ctx.createGain();
+      gainNode.gain.setValueAtTime(0.001, ctx.currentTime);
+      gainNode.gain.exponentialRampToValueAtTime(0.92, ctx.currentTime + 1.1);
+      gainNode.connect(ctx.destination);
+
+      source = ctx.createBufferSource();
+      source.buffer = decodedBuffer;
+      source.loop = loopMode;
+      source.connect(gainNode);
+      source.onended = () => {
+        if (!loopMode) {
+          isPlaying = false;
+          source = null;
+          updateUi();
+        }
+      };
+      source.start(0);
+      isPlaying = true;
+      updateUi();
+    }
+
+    if (els.audioToggleBtn) {
+      els.audioToggleBtn.addEventListener("click", () => {
+        if (isPlaying) stop();
+        else play(false);
+      });
+    }
+
+    return { primeContext, prepare, play, stop };
+  })();
+
+  /* -------------------------------------------------------
      Age Gate -> Code Gate Flow
      ------------------------------------------------------- */
   function showCodeGate(focusInput = true) {
@@ -258,6 +387,7 @@
   }
 
   els.ageYesBtn.addEventListener("click", () => {
+    welcomeAudio.primeContext();
     els.ageError.textContent = "";
     showCodeGate(true);
   });
@@ -418,12 +548,14 @@
         vid.playsInline = true;
         vid.preload = "metadata";
         vid.src = url;
+        vid.addEventListener("play", () => welcomeAudio.stop());
         slotEl.appendChild(vid);
       } else if (media.kind === "audio") {
         const aud = document.createElement("audio");
         aud.controls = true;
         aud.preload = "metadata";
         aud.src = url;
+        aud.addEventListener("play", () => welcomeAudio.stop());
         slotEl.appendChild(aud);
       }
     } catch {
@@ -877,6 +1009,15 @@
     renderFamilyPhotos(data);
     renderReasons(data);
 
+    if (data.welcomeAudio) {
+      welcomeAudio.prepare(data.welcomeAudio, data.welcomeAudioLoop);
+      if (!instant) {
+        setTimeout(() => welcomeAudio.play(true), 460);
+      }
+    } else {
+      els.audioToggleBtn.hidden = true;
+    }
+
     els.footerClosing.textContent = data.footer.closing;
     els.footerSignature.textContent = data.footer.signature;
 
@@ -900,6 +1041,12 @@
       window.scrollTo({ top: 0, behavior: "instant" });
     }, 420);
   }
+
+  window.addEventListener("hashchange", () => {
+    if (window.location.hash === "#gostitelj" && invitationData) {
+      openHostAccess();
+    }
+  });
 
   /* -------------------------------------------------------
      Unlock Flow
@@ -932,12 +1079,14 @@
 
   els.unlockForm.addEventListener("submit", (e) => {
     e.preventDefault();
+    welcomeAudio.primeContext();
     const code = els.accessCode.value;
     if (!code.trim()) return;
     tryUnlockLayer1(code, true);
   });
 
   els.relockBtn.addEventListener("click", () => {
+    welcomeAudio.stop();
     try {
       localStorage.removeItem(STORAGE_KEY_CODE1);
       sessionStorage.removeItem(STORAGE_KEY_OPENED);

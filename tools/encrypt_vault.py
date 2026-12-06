@@ -96,6 +96,12 @@ def process_media_refs(invitation: dict, base_dir: Path, media_key: bytes, media
     if isinstance(invitation.get("hero"), dict):
         maybe_encrypt(invitation["hero"], "hero-photo")
 
+    welcome_audio_file = invitation.pop("welcomeAudioFile", None)
+    if welcome_audio_file:
+        p = (base_dir / welcome_audio_file).resolve()
+        if p.exists() and p.is_file():
+            invitation["welcomeAudio"] = encrypt_media_file(p, "welcome-audio", media_key, media_out_dir)
+
     for idx, g in enumerate(invitation.get("greetings", [])):
         maybe_encrypt(g, f"greeting-{g.get('id', idx)}")
 

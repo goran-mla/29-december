@@ -364,6 +364,46 @@ body::before {
   color: var(--accent-dark);
 }
 
+.top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.audio-toggle {
+  color: var(--accent-dark);
+}
+
+.audio-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.audio-bars span {
+  width: 1.5px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 1px;
+  transition: height 0.2s ease;
+}
+
+.audio-bars span:nth-child(2) { height: 8px; }
+.audio-bars span:nth-child(3) { height: 5px; }
+
+.audio-toggle.is-playing .audio-bars span {
+  animation: eqPulse 1s ease-in-out infinite;
+}
+
+.audio-toggle.is-playing .audio-bars span:nth-child(2) { animation-delay: 0.2s; }
+.audio-toggle.is-playing .audio-bars span:nth-child(3) { animation-delay: 0.45s; }
+
+@keyframes eqPulse {
+  0%, 100% { height: 3px; }
+  50% { height: 11px; }
+}
+
 .text-action {
   display: inline-flex;
   align-items: center;

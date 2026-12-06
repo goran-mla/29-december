@@ -140,6 +140,20 @@
         <input id="hero-subnote" type="text" style="margin-bottom:0.9rem;">
 
         <div class="card-box">
+          <label>Uvodni zvok ali glasba ob odprtju (samodejno ob kliku »Odpri dogodivščino«)</label>
+          <p class="hint" style="margin-bottom:0.6rem;">Naloži posnetek otrok ali pesem (.mp3, .m4a, .wav) — datoteka se šifrira v <code>docs/media/welcome-audio.enc</code> in samodejno utiša, ko se predvaja video.</p>
+          <div class="actions">
+            <input id="welcome-audio-input" type="file" accept="audio/*">
+            <button id="welcome-audio-clear" type="button" class="btn btn-ghost" hidden>Odstrani zvok</button>
+          </div>
+          <label class="toggle-row" style="margin:0.65rem 0 0;">
+            <input id="welcome-audio-loop" type="checkbox">
+            <span>Ponavljaj v ozadju (vklopi za glasbo; pusti izklopljeno za 1× govorno voščilo)</span>
+          </label>
+          <div id="welcome-audio-preview" class="preview-media"></div>
+        </div>
+
+        <div class="card-box">
           <label>Glavna skupna fotografija (opcijsko — prikaže se pod uvodom)</label>
           <div class="actions">
             <input id="hero-photo-input" type="file" accept="image/*">
@@ -359,6 +373,11 @@
       renderMediaPreview(document.getElementById("hero-photo-preview"), inv.hero.media, null);
       document.getElementById("hero-photo-clear").hidden = !inv.hero.media;
 
+      // Welcome audio
+      document.getElementById("welcome-audio-loop").checked = Boolean(inv.welcomeAudioLoop);
+      renderMediaPreview(document.getElementById("welcome-audio-preview"), inv.welcomeAudio, null);
+      document.getElementById("welcome-audio-clear").hidden = !inv.welcomeAudio;
+
       // Family photos
       renderFamilyEditor();
 
@@ -517,6 +536,21 @@
       document.getElementById("hero-photo-preview").innerHTML = "";
     };
 
+    document.getElementById("welcome-audio-input").onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const out = await encryptMediaUpload(f, `welcome-audio-${Date.now()}`);
+      inv.welcomeAudio = out.ref;
+      document.getElementById("welcome-audio-clear").hidden = false;
+      renderMediaPreview(document.getElementById("welcome-audio-preview"), inv.welcomeAudio, out.previewUrl);
+    };
+
+    document.getElementById("welcome-audio-clear").onclick = () => {
+      delete inv.welcomeAudio;
+      document.getElementById("welcome-audio-clear").hidden = true;
+      document.getElementById("welcome-audio-preview").innerHTML = "";
+    };
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.onclick = () => {
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
@@ -562,6 +596,7 @@
       inv.hero.message = document.getElementById("hero-message").value;
       inv.hero.subnote = document.getElementById("hero-subnote").value;
       inv.hero.photoCaption = document.getElementById("hero-photo-caption").value;
+      inv.welcomeAudioLoop = document.getElementById("welcome-audio-loop").checked;
       inv.year37.enabled = document.getElementById("year37-enabled").checked;
       inv.reasons38.enabled = document.getElementById("reasons-enabled").checked;
       inv.reasons38.items = document.getElementById("reasons-text").value.split("\n").map((s) => s.trim()).filter(Boolean);
