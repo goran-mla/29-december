@@ -157,13 +157,21 @@
     );
   }
 
+  let pendingNfcCode = null;
+
+  function mediaFetchUrl(path) {
+    const ver = vaultCache?.invitation?.iv ? encodeURIComponent(vaultCache.invitation.iv.slice(0, 10)) : "1";
+    const sep = path.includes("?") ? "&" : "?";
+    return `${path}${sep}v=${ver}`;
+  }
+
   async function resolveMediaUrl(media) {
     if (!media) return null;
     if (media.dataUrl) return media.dataUrl;
     if (!media.path || !mediaCryptoKey) return null;
     if (mediaUrlCache.has(media.path)) return mediaUrlCache.get(media.path);
 
-    const res = await fetch(media.path, { cache: "force-cache" });
+    const res = await fetch(mediaFetchUrl(media.path), { cache: "default" });
     if (!res.ok) throw new Error("Media fetch failed");
     const buf = new Uint8Array(await res.arrayBuffer());
     const iv = buf.slice(0, 12);
@@ -289,7 +297,7 @@
         return res.arrayBuffer();
       }
       if (!media.path || !mediaCryptoKey) return null;
-      const res = await fetch(media.path, { cache: "force-cache" });
+      const res = await fetch(mediaFetchUrl(media.path), { cache: "default" });
       if (!res.ok) throw new Error("Welcome audio fetch failed");
       const buf = new Uint8Array(await res.arrayBuffer());
       const iv = buf.slice(0, 12);
@@ -396,9 +404,20 @@
     }
   }
 
-  els.ageYesBtn.addEventListener("click", () => {
+  els.ageYesBtn.addEventListener("click", async () => {
     welcomeAudio.primeContext();
     els.ageError.textContent = "";
+    if (pendingNfcCode) {
+      const code = pendingNfcCode;
+      pendingNfcCode = null;
+      els.ageYesBtn.disabled = true;
+      const ok = await tryUnlockLayer1(code, true, true);
+      els.ageYesBtn.disabled = false;
+      if (!ok) {
+        showCodeGate(true);
+      }
+      return;
+    }
     showCodeGate(true);
   });
 
@@ -1339,7 +1358,7 @@
   /* -------------------------------------------------------
      Unlock Flow
      ------------------------------------------------------- */
-  async function tryUnlockLayer1(code, persist = true) {
+  async function tryUnlockLayer1(code, persist = true, fromNfc = false) {
     els.lockError.textContent = "";
     els.unlockBtn.disabled = true;
     try {
@@ -1353,13 +1372,17 @@
         }
       }
       await renderInvitation(data, false);
+      return true;
     } catch {
-      els.lockError.textContent = "Dostopna koda se ne ujema. Poskusi znova.";
-      els.lockFrame.classList.remove("shake");
-      void els.lockFrame.offsetWidth;
-      els.lockFrame.classList.add("shake");
-      els.accessCode.focus();
-      els.accessCode.select();
+      if (!fromNfc) {
+        els.lockError.textContent = "Dostopna koda se ne ujema. Poskusi znova.";
+        els.lockFrame.classList.remove("shake");
+        void els.lockFrame.offsetWidth;
+        els.lockFrame.classList.add("shake");
+        els.accessCode.focus();
+        els.accessCode.select();
+      }
+      return false;
     } finally {
       els.unlockBtn.disabled = false;
     }
@@ -1523,16 +1546,35 @@
     return escapeHtml(str);
   }
 
+  function consumeNfcHashCode() {
+    const hash = window.location.hash || "";
+    const match = hash.match(/^#k=([^&]+)/i);
+    if (!match) return null;
+    try {
+      const code = decodeURIComponent(match[1]).trim();
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+      return code || null;
+    } catch {
+      return null;
+    }
+  }
+
   async function init() {
+    pendingNfcCode = consumeNfcHashCode();
+    if (pendingNfcCode) {
+      loadVault().catch(() => {});
+    }
+
     try {
       const saved = localStorage.getItem(STORAGE_KEY_CODE1);
       if (saved) {
         const vault = await loadVault();
         const data = await decryptBlob(vault.invitation, saved);
+        pendingNfcCode = null;
         await renderInvitation(data, true);
         return;
       }
-      if (sessionStorage.getItem(SESSION_AGE_OK) === "1") {
+      if (!pendingNfcCode && sessionStorage.getItem(SESSION_AGE_OK) === "1") {
         showCodeGate(false);
       }
     } catch {
