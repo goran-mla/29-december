@@ -3,3 +3,10 @@ local_media/
 print_output/
 __pycache__/
 .DS_Store
+
+# Secrets & local environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
