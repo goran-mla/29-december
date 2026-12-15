@@ -267,32 +267,53 @@
   })();
 
   /* -------------------------------------------------------
-     Encrypted Welcome Audio (iOS/Android Autoplay-Safe Web Audio)
+     Encrypted Welcome Audio (iOS Silent-Switch & Autoplay Safe)
      ------------------------------------------------------- */
   const welcomeAudio = (() => {
-    let ctx = null;
-    let decodedBuffer = null;
-    let source = null;
-    let gainNode = null;
+    // 44-byte silent WAV used to unlock HTMLAudioElement inside the user tap gesture on iOS Safari
+    const SILENT_WAV =
+      "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+    const audioEl = new Audio();
+    audioEl.preload = "auto";
+    audioEl.playsInline = true;
+
+    let mediaObjUrl = null;
     let isPlaying = false;
     let loopMode = false;
     let loadingPromise = null;
+    let playToken = 0;
+
+    function pauseOtherMedia() {
+      document.querySelectorAll("video, audio").forEach((el) => {
+        if (el !== audioEl && !el.paused) {
+          try {
+            el.pause();
+          } catch {
+            // ignore
+          }
+        }
+      });
+    }
 
     function primeContext() {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!ctx) ctx = new AC();
-      if (ctx.state === "suspended") {
-        ctx.resume().catch(() => {});
-      }
       try {
-        const silent = ctx.createBuffer(1, 1, 22050);
-        const node = ctx.createBufferSource();
-        node.buffer = silent;
-        node.connect(ctx.destination);
-        node.start(0);
+        if ("audioSession" in navigator && navigator.audioSession) {
+          navigator.audioSession.type = "playback";
+        }
       } catch {
         // ignore
+      }
+      if (!audioEl.src) {
+        audioEl.src = SILENT_WAV;
+        const p = audioEl.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            if (!isPlaying && audioEl.src === SILENT_WAV) {
+              audioEl.pause();
+              audioEl.currentTime = 0;
+            }
+          }).catch(() => {});
+        }
       }
     }
 
@@ -305,50 +326,57 @@
       }
     }
 
-    async function decryptRawBytes(media) {
-      if (media.dataUrl) {
-        const res = await fetch(media.dataUrl);
-        return res.arrayBuffer();
+    audioEl.addEventListener("ended", () => {
+      if (!loopMode) {
+        isPlaying = false;
+        updateUi();
       }
-      if (!media.path || !mediaCryptoKey) return null;
-      const res = await fetch(mediaFetchUrl(media.path), { cache: "default" });
-      if (!res.ok) throw new Error("Welcome audio fetch failed");
-      const buf = new Uint8Array(await res.arrayBuffer());
-      const iv = buf.slice(0, 12);
-      const ct = buf.slice(12);
-      return crypto.subtle.decrypt({ name: "AES-GCM", iv }, mediaCryptoKey, ct);
-    }
+    });
+
+    audioEl.addEventListener("pause", () => {
+      if (audioEl.src !== SILENT_WAV && isPlaying) {
+        isPlaying = false;
+        updateUi();
+      }
+    });
 
     async function prepare(media, loop = false) {
       if (!media) {
         els.audioToggleBtn.hidden = true;
-        return;
+        return null;
       }
       loopMode = Boolean(loop);
       els.audioToggleBtn.hidden = false;
       updateUi();
 
+      if (mediaObjUrl) return mediaObjUrl;
       if (!loadingPromise) {
-        loadingPromise = (async () => {
-          primeContext();
-          const raw = await decryptRawBytes(media);
-          if (!raw || !ctx) return null;
-          decodedBuffer = await ctx.decodeAudioData(raw.slice(0));
-          return decodedBuffer;
-        })().catch(() => null);
+        loadingPromise = resolveMediaUrl(media)
+          .then((url) => {
+            if (!url) {
+              loadingPromise = null;
+              return null;
+            }
+            mediaObjUrl = url;
+            return url;
+          })
+          .catch(() => {
+            loadingPromise = null;
+            return null;
+          });
       }
       return loadingPromise;
     }
 
     function stop() {
-      if (source) {
-        try {
-          source.onended = null;
-          source.stop();
-        } catch {
-          // ignore
+      playToken++;
+      try {
+        audioEl.pause();
+        if (audioEl.src && audioEl.src !== SILENT_WAV) {
+          audioEl.currentTime = 0;
         }
-        source = null;
+      } catch {
+        // ignore
       }
       isPlaying = false;
       updateUi();
@@ -356,40 +384,38 @@
 
     async function play(autoStart = false) {
       if (!invitationData || !invitationData.welcomeAudio) return;
-      primeContext();
-      if (!decodedBuffer) {
-        await prepare(invitationData.welcomeAudio, invitationData.welcomeAudioLoop);
-      }
-      if (!decodedBuffer || !ctx) return;
-      if (ctx.state === "suspended") {
-        try {
-          await ctx.resume();
-        } catch {
-          if (autoStart) return;
+      const myToken = ++playToken;
+      try {
+        if ("audioSession" in navigator && navigator.audioSession) {
+          navigator.audioSession.type = "playback";
         }
+      } catch {
+        // ignore
       }
-      if (ctx.state !== "running") return;
 
-      stop();
-      gainNode = ctx.createGain();
-      gainNode.gain.setValueAtTime(0.001, ctx.currentTime);
-      gainNode.gain.exponentialRampToValueAtTime(0.92, ctx.currentTime + 1.1);
-      gainNode.connect(ctx.destination);
+      const url = mediaObjUrl || (await prepare(invitationData.welcomeAudio, invitationData.welcomeAudioLoop));
+      if (!url || myToken !== playToken) return;
 
-      source = ctx.createBufferSource();
-      source.buffer = decodedBuffer;
-      source.loop = loopMode;
-      source.connect(gainNode);
-      source.onended = () => {
-        if (!loopMode) {
+      pauseOtherMedia();
+      if (audioEl.src !== url) {
+        audioEl.src = url;
+      }
+      audioEl.loop = loopMode;
+      audioEl.volume = 0.92;
+      try {
+        await audioEl.play();
+        if (myToken !== playToken) {
+          audioEl.pause();
+          return;
+        }
+        isPlaying = true;
+        updateUi();
+      } catch {
+        if (!autoStart) {
           isPlaying = false;
-          source = null;
           updateUi();
         }
-      };
-      source.start(0);
-      isPlaying = true;
-      updateUi();
+      }
     }
 
     if (els.audioToggleBtn) {
@@ -437,7 +463,7 @@
 
   els.ageNoBtn.addEventListener("click", () => {
     els.ageError.textContent =
-      "Žal je vstop rezerviran za elitni klub 38+. Poskusi spet, ko boš dovolj zrel/a — ali pa priznaj resnico.";
+      "Žal je vstop rezerviran za elitni klub 38+. Poskusi spet, ko boš dovolj zrel/a, ali pa priznaj resnico.";
     els.lockFrame.classList.remove("shake");
     void els.lockFrame.offsetWidth;
     els.lockFrame.classList.add("shake");
@@ -494,7 +520,7 @@
       els.cdSecs.textContent = "00";
       els.cdKicker.textContent = "VSA POGLAVJA SO ODKLENJENA";
       els.cdCaption.textContent =
-        invitationData.chaptersMeta.allUnlockedText || "Celotna dogodivščina je razkrita — uživajta!";
+        invitationData.chaptersMeta.allUnlockedText || "Celotna dogodivščina je razkrita. Uživajta!";
     }
 
     // Re-render chapter cards only when lock states actually change
@@ -568,6 +594,19 @@
   /* -------------------------------------------------------
      Lazy Media Hydrator (IntersectionObserver + On-Demand)
      ------------------------------------------------------- */
+  function pauseAllExcept(activeEl) {
+    welcomeAudio.stop();
+    document.querySelectorAll("video, audio").forEach((el) => {
+      if (el !== activeEl && !el.paused) {
+        try {
+          el.pause();
+        } catch {
+          // ignore
+        }
+      }
+    });
+  }
+
   async function hydrateMediaElement(slotEl, media, altText) {
     if (!slotEl || !media || slotEl.dataset.loaded === "1") return;
     slotEl.dataset.loaded = "1";
@@ -590,15 +629,15 @@
         vid.controls = true;
         vid.playsInline = true;
         vid.preload = "metadata";
-        vid.src = url;
-        vid.addEventListener("play", () => welcomeAudio.stop());
+        vid.src = `${url}#t=0.001`;
+        vid.addEventListener("play", () => pauseAllExcept(vid));
         slotEl.appendChild(vid);
       } else if (media.kind === "audio") {
         const aud = document.createElement("audio");
         aud.controls = true;
         aud.preload = "metadata";
         aud.src = url;
-        aud.addEventListener("play", () => welcomeAudio.stop());
+        aud.addEventListener("play", () => pauseAllExcept(aud));
         slotEl.appendChild(aud);
       }
     } catch {
@@ -738,7 +777,23 @@
     let scrollRaf = null;
 
     function updateControls(idx) {
+      const prevIdx = currentIdx;
       currentIdx = Math.max(0, Math.min(total - 1, idx));
+      if (prevIdx !== currentIdx) {
+        cardElements.forEach((c, i) => {
+          if (i !== currentIdx) {
+            c.querySelectorAll("video, audio").forEach((m) => {
+              if (!m.paused) {
+                try {
+                  m.pause();
+                } catch {
+                  // ignore
+                }
+              }
+            });
+          }
+        });
+      }
       els.greetingsCounter.textContent = `${pad2(currentIdx + 1)} / ${pad2(total)}`;
       const pct = total > 1 ? ((currentIdx + 1) / total) * 100 : 100;
       els.greetingsProgressFill.style.width = `${pct}%`;
@@ -908,13 +963,22 @@
   }
 
   function updatePackingProgress(state, total) {
-    const checked = Object.values(state).filter(Boolean).length;
-    const pct = total > 0 ? Math.round((checked / total) * 100) : 0;
-    els.packingProgressLabel.textContent =
-      checked === total && total > 0
-        ? `Vse pripravljeno (${checked} / ${total})`
-        : `${checked} / ${total} pripravljeno`;
+    const boxes = [...els.packingGroups.querySelectorAll(".packing-checkbox")];
+    const activeTotal = boxes.length || total;
+    const checked = boxes.filter((cb) => cb.checked).length;
+    const pct = activeTotal > 0 ? Math.round((checked / activeTotal) * 100) : 0;
+    const wasComplete = els.packingProgressBar.dataset.complete === "1";
+    const isComplete = checked === activeTotal && activeTotal > 0;
+    els.packingProgressBar.dataset.complete = isComplete ? "1" : "0";
+    els.packingProgressLabel.textContent = isComplete
+      ? `Vse pripravljeno (${checked} / ${activeTotal})`
+      : `${checked} / ${activeTotal} pripravljeno`;
     els.packingProgressBar.style.width = `${pct}%`;
+    if (isComplete && !wasComplete && els.packingProgressBar.dataset.init === "1") {
+      const rect = els.packingProgressBar.getBoundingClientRect();
+      confetti.burst(rect.left + rect.width / 2, Math.max(120, rect.top));
+    }
+    els.packingProgressBar.dataset.init = "1";
   }
 
   /* -------------------------------------------------------
@@ -1447,6 +1511,14 @@
   window.addEventListener("hashchange", () => {
     if (window.location.hash === "#gostitelj" && invitationData) {
       openHostAccess();
+      return;
+    }
+    if (!invitationData) {
+      const code = consumeNfcHashCode();
+      if (code) {
+        pendingNfcCode = code;
+        loadVault().catch(() => {});
+      }
     }
   });
 
