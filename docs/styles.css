@@ -191,6 +191,22 @@ body::before {
   gap: 0.85rem;
 }
 
+.lock-sound-hint {
+  margin: 1.25rem auto 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 300;
+  color: rgba(250, 248, 244, 0.72);
+}
+
+.lock-sound-hint svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .lock-form {
   display: flex;
   flex-direction: column;
@@ -950,14 +966,30 @@ body::before {
    GREETING ENVELOPES
    ========================================================= */
 
-.greetings-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.25rem;
-  align-items: start;
+.greetings-carousel-wrap {
+  position: relative;
+}
+
+.greetings-carousel {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0.25rem 0 0.75rem;
+  outline: none;
+}
+
+.greetings-carousel::-webkit-scrollbar {
+  display: none;
 }
 
 .greeting-card {
+  flex: 0 0 min(86%, 460px);
+  scroll-snap-align: center;
   position: relative;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -1769,9 +1801,13 @@ body::before {
     padding: 0 1.2rem;
   }
 
-  .greetings-grid,
   .family-grid {
     grid-template-columns: 1fr;
+  }
+
+  .greeting-card {
+    flex: 0 0 88%;
+    scroll-snap-align: start;
   }
 
   .gallery-slide {

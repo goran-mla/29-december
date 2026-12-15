@@ -240,9 +240,10 @@
 
       <!-- TAB: GREETINGS -->
       <div id="tab-greetings" class="panel tab-pane" hidden>
-        <h2>Voščili (besedilo + video / avdio / fotka)</h2>
+        <h2>Voščila (besedilo + video / avdio / fotka)</h2>
         <p class="hint">Za videoposnetke na telefonu priporočamo kratek MP4 (15–45 sek, do ~15 MB). Vsaka datoteka se šifrira v svoj <code>.enc</code> paket in se prenese šele, ko se odpre kuverta.</p>
         <div id="greetings-editor"></div>
+        <button id="add-greeting-btn" type="button" class="btn btn-ghost">+ Dodaj voščilo</button>
       </div>
 
       <!-- TAB: YEAR 37 -->
@@ -608,43 +609,7 @@
       renderFamilyEditor();
 
       // Greetings
-      const gWrap = document.getElementById("greetings-editor");
-      gWrap.innerHTML = "";
-      (inv.greetings || []).forEach((g, idx) => {
-        const box = document.createElement("div");
-        box.className = "card-box";
-        box.innerHTML = `
-          <div class="row">
-            <div><label>Ime</label><input type="text" data-k="name" value="${escapeAttr(g.name)}"></div>
-            <div><label>Podpis</label><input type="text" data-k="signature" value="${escapeAttr(g.signature || "")}"></div>
-          </div>
-          <label>Besedilo voščila</label>
-          <textarea data-k="message">${escapeHtml(g.message || "")}</textarea>
-          <div class="actions" style="margin-top:0.65rem;">
-            <label style="margin:0;">Video / avdio / fotka:
-              <input type="file" accept="image/*,audio/*,video/*" data-up="${idx}" style="margin-left:0.4rem;">
-            </label>
-            <button type="button" class="btn btn-ghost" data-clr="${idx}" ${g.media ? "" : "hidden"}>Odstrani prilogo</button>
-          </div>
-          <div class="preview-media" data-prev="${idx}"></div>
-        `;
-        box.querySelector('[data-k="name"]').oninput = (e) => { g.name = e.target.value; g.initial = g.name.trim().charAt(0).toUpperCase() || g.initial; };
-        box.querySelector('[data-k="signature"]').oninput = (e) => { g.signature = e.target.value; };
-        box.querySelector('[data-k="message"]').oninput = (e) => { g.message = e.target.value; };
-        const prev = box.querySelector(`[data-prev="${idx}"]`);
-        const clr = box.querySelector(`[data-clr="${idx}"]`);
-        renderMediaPreview(prev, g.media, null);
-        box.querySelector(`[data-up="${idx}"]`).onchange = async (e) => {
-          const f = e.target.files[0];
-          if (!f) return;
-          const out = await encryptMediaUpload(f, `g-${idx + 1}-${Date.now()}`);
-          g.media = out.ref;
-          clr.hidden = false;
-          renderMediaPreview(prev, g.media, out.previewUrl);
-        };
-        clr.onclick = () => { delete g.media; clr.hidden = true; prev.innerHTML = ""; };
-        gWrap.appendChild(box);
-      });
+      renderGreetingsEditor();
 
       // Year 37
       ensureYear37Items();
@@ -681,6 +646,72 @@
       document.getElementById("reasons-enabled").checked = Boolean(inv.reasons38.enabled);
       document.getElementById("reasons-text").value = (inv.reasons38.items || []).join("\n");
     }
+
+    function renderGreetingsEditor() {
+      inv.greetings = inv.greetings || [];
+      const gWrap = document.getElementById("greetings-editor");
+      gWrap.innerHTML = "";
+      inv.greetings.forEach((g, idx) => {
+        const box = document.createElement("div");
+        box.className = "card-box";
+        box.innerHTML = `
+          <div class="row">
+            <div><label>Ime</label><input type="text" data-k="name" value="${escapeAttr(g.name || "")}"></div>
+            <div><label>Podpis</label><input type="text" data-k="signature" value="${escapeAttr(g.signature || "")}"></div>
+          </div>
+          <label>Besedilo voščila</label>
+          <textarea data-k="message">${escapeHtml(g.message || "")}</textarea>
+          <div class="actions" style="margin-top:0.65rem;justify-content:space-between;">
+            <div class="actions">
+              <label style="margin:0;">Video / avdio / fotka:
+                <input type="file" accept="image/*,audio/*,video/*" data-up="${idx}" style="margin-left:0.4rem;">
+              </label>
+              <button type="button" class="btn btn-ghost" data-clr="${idx}" ${g.media ? "" : "hidden"}>Odstrani prilogo</button>
+            </div>
+            <button type="button" class="btn-sm danger" data-gdel="${idx}">Briši voščilo</button>
+          </div>
+          <div class="preview-media" data-prev="${idx}"></div>
+        `;
+        box.querySelector('[data-k="name"]').oninput = (e) => {
+          g.name = e.target.value;
+          g.initial = g.name.trim().charAt(0).toUpperCase() || g.initial || "V";
+          if (!g.cta || g.cta.startsWith("Odpri ")) g.cta = "Odpri kuverto";
+        };
+        box.querySelector('[data-k="signature"]').oninput = (e) => { g.signature = e.target.value; };
+        box.querySelector('[data-k="message"]').oninput = (e) => { g.message = e.target.value; };
+        const prev = box.querySelector(`[data-prev="${idx}"]`);
+        const clr = box.querySelector(`[data-clr="${idx}"]`);
+        renderMediaPreview(prev, g.media, null);
+        box.querySelector(`[data-up="${idx}"]`).onchange = async (e) => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const out = await encryptMediaUpload(f, `g-${idx + 1}-${Date.now()}`);
+          g.media = out.ref;
+          clr.hidden = false;
+          renderMediaPreview(prev, g.media, out.previewUrl);
+        };
+        clr.onclick = () => { delete g.media; clr.hidden = true; prev.innerHTML = ""; };
+        box.querySelector(`[data-gdel="${idx}"]`).onclick = () => {
+          inv.greetings.splice(idx, 1);
+          renderGreetingsEditor();
+        };
+        gWrap.appendChild(box);
+      });
+    }
+
+    document.getElementById("add-greeting-btn").onclick = () => {
+      inv.greetings = inv.greetings || [];
+      inv.greetings.push({
+        id: `g-${Date.now()}`,
+        name: "Novo voščilo",
+        initial: "V",
+        tag: "Rojstnodnevno voščilo",
+        cta: "Odpri kuverto",
+        message: "",
+        signature: "",
+      });
+      renderGreetingsEditor();
+    };
 
     function renderFamilyEditor() {
       inv.familyPhotos = inv.familyPhotos || [];

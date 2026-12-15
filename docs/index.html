@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body class="is-locked">
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
@@ -34,6 +34,15 @@
           <button id="age-yes-btn" type="button" class="btn-primary">Da</button>
           <button id="age-no-btn" type="button" class="btn-outline-dark">Ne</button>
         </div>
+
+        <p class="lock-sound-hint">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span>Pred vstopom vklopi zvok na telefonu.</span>
+        </p>
 
         <p id="age-error" class="form-error" role="alert" aria-live="polite"></p>
         <p class="lock-footnote">Vsebina je zaščitena in dostopna le z dostopno kodo.</p>
@@ -61,12 +70,21 @@
             aria-describedby="lock-error"
           >
           <button id="unlock-btn" type="submit" class="btn-primary">
-            <span class="btn-label">Odpri dogodivščino</span>
+            <span class="btn-label">Odpri darilo</span>
           </button>
           <p id="lock-error" class="form-error" role="alert" aria-live="polite"></p>
         </form>
 
-        <p class="lock-footnote">Celotna stran je lokalno šifrirana — brez kode ni vidno nič.</p>
+        <p class="lock-sound-hint">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span>Pred vstopom vklopi zvok na telefonu.</span>
+        </p>
+
+        <p class="lock-footnote">Celotna stran je lokalno šifrirana. Brez kode ni vidno nič.</p>
       </div>
     </div>
   </section>
@@ -78,7 +96,7 @@
       <div class="top-bar-inner">
         <button id="top-date" type="button" class="top-date-btn" title="28. december 2026"></button>
         <nav class="top-nav" aria-label="Razdelki">
-          <a href="#dogodivscina" data-section="dogodivscina">Dogodivščina</a>
+          <a href="#dogodivscina" data-section="dogodivscina">Darilo</a>
           <a href="#voscila" data-section="voscila">Voščila</a>
           <a href="#leto-37" id="nav-year37" data-section="leto-37" hidden>Leto 37</a>
         </nav>
@@ -171,14 +189,28 @@
 
       <hr class="section-divider">
 
-      <!-- GREETING ENVELOPES (TEXT + LAZY-DECRYPTED VIDEO/AUDIO/PHOTO) -->
+      <!-- GREETING ENVELOPES (HORIZONTAL SWIPE CAROUSEL + LAZY-DECRYPTED VIDEO/AUDIO/PHOTO) -->
       <section class="section reveal" id="voscila" aria-labelledby="greetings-heading">
         <div class="section-head">
           <p id="greetings-kicker" class="kicker"></p>
           <h2 id="greetings-heading" class="section-title"></h2>
           <p id="greetings-subtitle" class="section-subtitle"></p>
         </div>
-        <div id="greetings-grid" class="greetings-grid"></div>
+        <div class="greetings-carousel-wrap">
+          <div id="greetings-grid" class="greetings-carousel" tabindex="0" aria-label="Voščila"></div>
+          <div id="greetings-controls" class="gallery-controls">
+            <div class="gallery-counter-group">
+              <span id="greetings-counter" class="gallery-counter">01 / 02</span>
+              <div class="gallery-progress-track" aria-hidden="true">
+                <div id="greetings-progress-fill" class="gallery-progress-fill"></div>
+              </div>
+            </div>
+            <div class="gallery-arrows">
+              <button id="greetings-prev" type="button" class="gallery-arrow-btn" aria-label="Prejšnje voščilo">←</button>
+              <button id="greetings-next" type="button" class="gallery-arrow-btn" aria-label="Naslednje voščilo">→</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- YEAR 37 EDITORIAL CAROUSEL + CONTACT SHEET (OPTIONAL / AUTO-HIDDEN IF DISABLED) -->
@@ -290,6 +322,6 @@
     <button id="lightbox-next" type="button" class="lightbox-nav lightbox-next" hidden aria-label="Naslednja">→</button>
   </div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

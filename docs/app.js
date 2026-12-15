@@ -63,6 +63,11 @@
     greetingsHeading: document.getElementById("greetings-heading"),
     greetingsSubtitle: document.getElementById("greetings-subtitle"),
     greetingsGrid: document.getElementById("greetings-grid"),
+    greetingsControls: document.getElementById("greetings-controls"),
+    greetingsCounter: document.getElementById("greetings-counter"),
+    greetingsProgressFill: document.getElementById("greetings-progress-fill"),
+    greetingsPrev: document.getElementById("greetings-prev"),
+    greetingsNext: document.getElementById("greetings-next"),
     year37Wrap: document.getElementById("year37-section-wrap"),
     year37Kicker: document.getElementById("year37-kicker"),
     year37Heading: document.getElementById("year37-heading"),
@@ -279,6 +284,15 @@
       if (!ctx) ctx = new AC();
       if (ctx.state === "suspended") {
         ctx.resume().catch(() => {});
+      }
+      try {
+        const silent = ctx.createBuffer(1, 1, 22050);
+        const node = ctx.createBufferSource();
+        node.buffer = silent;
+        node.connect(ctx.destination);
+        node.start(0);
+      } catch {
+        // ignore
       }
     }
 
@@ -638,8 +652,12 @@
     els.greetingsGrid.innerHTML = "";
 
     const opened = getOpenedCards();
+    const list = data.greetings || [];
+    const total = list.length;
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const cardElements = [];
 
-    data.greetings.forEach((g, idx) => {
+    list.forEach((g, idx) => {
       const id = g.id || `card-${idx}`;
       const card = document.createElement("div");
       card.className = "greeting-card";
@@ -668,7 +686,7 @@
         <p class="greeting-body">${escapeHtml(g.message)}</p>
         ${g.media ? `<div class="greeting-media"><div class="media-slot"></div></div>` : ""}
         <div class="greeting-footer">
-          <span class="greeting-sign">${escapeHtml(g.signature || `— ${g.name}`)}</span>
+          <span class="greeting-sign">${escapeHtml(g.signature || g.name)}</span>
           <button type="button" class="text-action subtle fold-btn">Zapri kuverto</button>
         </div>
       `;
@@ -706,7 +724,84 @@
       card.appendChild(closedBtn);
       card.appendChild(openDiv);
       els.greetingsGrid.appendChild(card);
+      cardElements.push(card);
     });
+
+    if (!els.greetingsControls) return;
+    if (total <= 1) {
+      els.greetingsControls.hidden = true;
+      return;
+    }
+    els.greetingsControls.hidden = false;
+
+    let currentIdx = 0;
+    let scrollRaf = null;
+
+    function updateControls(idx) {
+      currentIdx = Math.max(0, Math.min(total - 1, idx));
+      els.greetingsCounter.textContent = `${pad2(currentIdx + 1)} / ${pad2(total)}`;
+      const pct = total > 1 ? ((currentIdx + 1) / total) * 100 : 100;
+      els.greetingsProgressFill.style.width = `${pct}%`;
+      els.greetingsPrev.disabled = currentIdx <= 0;
+      els.greetingsNext.disabled = currentIdx >= total - 1;
+    }
+
+    function detectClosestCard() {
+      const scroller = els.greetingsGrid;
+      if (!cardElements.length) return 0;
+      if (scroller.scrollLeft <= 4) return 0;
+      if (scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 4) return total - 1;
+      const isMobile = window.innerWidth <= 680;
+      const target = isMobile ? scroller.scrollLeft : scroller.scrollLeft + scroller.clientWidth / 2;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < cardElements.length; i++) {
+        const c = cardElements[i];
+        const pos = isMobile ? c.offsetLeft : c.offsetLeft + c.offsetWidth / 2;
+        const d = Math.abs(pos - target);
+        if (d < bestDist) {
+          bestDist = d;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    }
+
+    function scrollToCard(idx) {
+      const clamped = Math.max(0, Math.min(total - 1, idx));
+      const card = cardElements[clamped];
+      if (!card) return;
+      const scroller = els.greetingsGrid;
+      const isMobile = window.innerWidth <= 680;
+      const targetLeft = isMobile
+        ? card.offsetLeft
+        : card.offsetLeft - (scroller.clientWidth - card.offsetWidth) / 2;
+      updateControls(clamped);
+      scroller.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" });
+    }
+
+    els.greetingsGrid.onscroll = () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = null;
+        updateControls(detectClosestCard());
+      });
+    };
+
+    els.greetingsGrid.onkeydown = (e) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        scrollToCard(currentIdx + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        scrollToCard(currentIdx - 1);
+      }
+    };
+
+    els.greetingsPrev.onclick = () => scrollToCard(currentIdx - 1);
+    els.greetingsNext.onclick = () => scrollToCard(currentIdx + 1);
+
+    updateControls(0);
   }
 
   /* -------------------------------------------------------
@@ -828,7 +923,7 @@
   function formatYear37Caption(item) {
     const label = (item.label || item.month || "").trim();
     const caption = (item.caption || "").trim();
-    if (label && caption) return `${label} — ${caption}`;
+    if (label && caption) return `${label} · ${caption}`;
     return caption || label || "";
   }
 
