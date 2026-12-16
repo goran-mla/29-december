@@ -52,6 +52,9 @@
     chaptersHeading: document.getElementById("chapters-heading"),
     chaptersSubtitle: document.getElementById("chapters-subtitle"),
     chaptersList: document.getElementById("chapters-list"),
+    calendarWrap: document.getElementById("calendar-ics-wrap"),
+    calendarBtn: document.getElementById("calendar-ics-btn"),
+    calendarLabel: document.getElementById("calendar-ics-label"),
     packingKicker: document.getElementById("packing-kicker"),
     packingHeading: document.getElementById("packing-heading"),
     packingSubtitle: document.getElementById("packing-subtitle"),
@@ -582,6 +585,98 @@
       }
 
       els.chaptersList.appendChild(li);
+    });
+
+    if (els.calendarWrap) {
+      els.calendarWrap.hidden = !nextChapter;
+    }
+  }
+
+  function formatIcsUtc(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return (
+      d.getUTCFullYear() +
+      pad(d.getUTCMonth() + 1) +
+      pad(d.getUTCDate()) +
+      "T" +
+      pad(d.getUTCHours()) +
+      pad(d.getUTCMinutes()) +
+      pad(d.getUTCSeconds()) +
+      "Z"
+    );
+  }
+
+  function escapeIcsText(str) {
+    return String(str ?? "")
+      .replace(/\\/g, "\\\\")
+      .replace(/\n/g, "\\n")
+      .replace(/,/g, "\\,")
+      .replace(/;/g, "\\;");
+  }
+
+  function buildUnlockCalendarIcs(chapters) {
+    const pageUrl = `${window.location.origin}${window.location.pathname}`;
+    const dtStamp = formatIcsUtc(Date.now());
+    const lines = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//29-december//Opomniki//SL",
+      "CALSCALE:GREGORIAN",
+      "METHOD:PUBLISH",
+      "X-WR-CALNAME:Darilo za 38. rojstni dan",
+    ];
+
+    chapters.forEach((ch, idx) => {
+      const startMs = Date.parse(ch.unlockAt);
+      if (!Number.isFinite(startMs)) return;
+      const endMs = startMs + 15 * 60 * 1000;
+      const summary = `Poglavje ${ch.numeral} se je odklenilo`;
+      const desc = `Odpri darilo za ogled novega poglavja: ${pageUrl}`;
+      lines.push(
+        "BEGIN:VEVENT",
+        `UID:unlock-${ch.id || idx + 1}@29-december`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART:${formatIcsUtc(startMs)}`,
+        `DTEND:${formatIcsUtc(endMs)}`,
+        `SUMMARY:${escapeIcsText(summary)}`,
+        `DESCRIPTION:${escapeIcsText(desc)}`,
+        `URL:${pageUrl}`,
+        "BEGIN:VALARM",
+        "ACTION:DISPLAY",
+        `DESCRIPTION:${escapeIcsText(summary)}`,
+        "TRIGGER:PT0S",
+        "END:VALARM",
+        "END:VEVENT"
+      );
+    });
+
+    lines.push("END:VCALENDAR", "");
+    return lines.join("\r\n");
+  }
+
+  if (els.calendarBtn) {
+    let calFeedbackTimer = null;
+    els.calendarBtn.addEventListener("click", () => {
+      if (!invitationData || !invitationData.chapters || !invitationData.chapters.length) return;
+      const ics = buildUnlockCalendarIcs(invitationData.chapters);
+      const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "darilo-opomniki.ics";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+      if (els.calendarLabel) {
+        els.calendarLabel.textContent = "Opomniki preneseni ✓";
+        clearTimeout(calFeedbackTimer);
+        calFeedbackTimer = setTimeout(() => {
+          els.calendarLabel.textContent = "Dodaj opomnike v koledar";
+        }, 3500);
+      }
     });
   }
 

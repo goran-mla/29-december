@@ -680,6 +680,35 @@ body::before {
   gap: 0.9rem;
 }
 
+.calendar-action-wrap {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  text-align: center;
+}
+
+.calendar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.2rem;
+}
+
+.calendar-btn svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.calendar-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 300;
+  color: var(--ink-muted);
+}
+
 .chapter-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
