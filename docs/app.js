@@ -782,7 +782,8 @@
   function renderGreetings(data) {
     els.greetingsKicker.textContent = data.greetingsMeta.kicker;
     els.greetingsHeading.textContent = data.greetingsMeta.title;
-    els.greetingsSubtitle.textContent = data.greetingsMeta.subtitle;
+    els.greetingsSubtitle.textContent = data.greetingsMeta.subtitle || "";
+    els.greetingsSubtitle.hidden = !(data.greetingsMeta.subtitle && data.greetingsMeta.subtitle.trim());
     els.greetingsGrid.innerHTML = "";
 
     const opened = getOpenedCards();
@@ -817,7 +818,7 @@
           <h3 class="greeting-open-name">${escapeHtml(g.name)}</h3>
           <span class="greeting-open-tag">${escapeHtml(g.tag || "Voščilo")}</span>
         </div>
-        <p class="greeting-body">${escapeHtml(g.message)}</p>
+        ${g.message && g.message.trim() ? `<p class="greeting-body">${escapeHtml(g.message)}</p>` : ""}
         ${g.media ? `<div class="greeting-media"><div class="media-slot"></div></div>` : ""}
         <div class="greeting-footer">
           <span class="greeting-sign">${escapeHtml(g.signature || g.name)}</span>
@@ -976,7 +977,8 @@
   function renderPacking(data) {
     els.packingKicker.textContent = data.packingMeta.kicker;
     els.packingHeading.textContent = data.packingMeta.title;
-    els.packingSubtitle.textContent = data.packingMeta.subtitle;
+    els.packingSubtitle.textContent = data.packingMeta.subtitle || "";
+    els.packingSubtitle.hidden = !(data.packingMeta.subtitle && data.packingMeta.subtitle.trim());
     els.packingGroups.innerHTML = "";
 
     const state = loadPackingState();
@@ -1105,6 +1107,7 @@
     els.year37Kicker.textContent = y.kicker || "PREGLED LETA";
     els.year37Heading.textContent = y.title || "Tvoje leto 37";
     els.year37Subtitle.textContent = y.subtitle || "";
+    els.year37Subtitle.hidden = !(y.subtitle && y.subtitle.trim());
 
     els.year37Carousel.innerHTML = "";
     els.year37Grid.innerHTML = "";
@@ -1558,7 +1561,8 @@
 
     els.chaptersKicker.textContent = data.chaptersMeta.kicker;
     els.chaptersHeading.textContent = data.chaptersMeta.title;
-    els.chaptersSubtitle.textContent = data.chaptersMeta.subtitle;
+    els.chaptersSubtitle.textContent = data.chaptersMeta.subtitle || "";
+    els.chaptersSubtitle.hidden = !(data.chaptersMeta.subtitle && data.chaptersMeta.subtitle.trim());
 
     startChapterClock();
     renderPacking(data);
