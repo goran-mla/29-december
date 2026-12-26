@@ -371,7 +371,48 @@
       return loadingPromise;
     }
 
+    let armedAutoplay = false;
+
+    function disarmAutoplay() {
+      if (!armedAutoplay) return;
+      armedAutoplay = false;
+      window.removeEventListener("pointerdown", onFirstGesture, true);
+      window.removeEventListener("touchend", onFirstGesture, true);
+      window.removeEventListener("click", onFirstGesture, true);
+      window.removeEventListener("keydown", onFirstGesture, true);
+    }
+
+    function onFirstGesture(e) {
+      if (!armedAutoplay) return;
+      const target = e && e.target;
+      if (target && typeof target.closest === "function") {
+        if (
+          target.closest("#audio-toggle-btn") ||
+          target.closest("#relock-btn") ||
+          target.closest("video, audio") ||
+          target.closest(".greeting-card")
+        ) {
+          disarmAutoplay();
+          return;
+        }
+      }
+      primeContext();
+      play(true).then((started) => {
+        if (started) disarmAutoplay();
+      });
+    }
+
+    function armAutoplay() {
+      if (armedAutoplay || isPlaying) return;
+      armedAutoplay = true;
+      window.addEventListener("pointerdown", onFirstGesture, true);
+      window.addEventListener("touchend", onFirstGesture, true);
+      window.addEventListener("click", onFirstGesture, true);
+      window.addEventListener("keydown", onFirstGesture, true);
+    }
+
     function stop() {
+      disarmAutoplay();
       playToken++;
       try {
         audioEl.pause();
@@ -386,7 +427,7 @@
     }
 
     async function play(autoStart = false) {
-      if (!invitationData || !invitationData.welcomeAudio) return;
+      if (!invitationData || !invitationData.welcomeAudio) return false;
       const myToken = ++playToken;
       try {
         if ("audioSession" in navigator && navigator.audioSession) {
@@ -397,7 +438,7 @@
       }
 
       const url = mediaObjUrl || (await prepare(invitationData.welcomeAudio, invitationData.welcomeAudioLoop));
-      if (!url || myToken !== playToken) return;
+      if (!url || myToken !== playToken) return false;
 
       pauseOtherMedia();
       if (audioEl.src !== url) {
@@ -409,26 +450,32 @@
         await audioEl.play();
         if (myToken !== playToken) {
           audioEl.pause();
-          return;
+          return false;
         }
+        disarmAutoplay();
         isPlaying = true;
         updateUi();
+        return true;
       } catch {
-        if (!autoStart) {
+        if (autoStart) {
+          armAutoplay();
+        } else {
           isPlaying = false;
           updateUi();
         }
+        return false;
       }
     }
 
     if (els.audioToggleBtn) {
       els.audioToggleBtn.addEventListener("click", () => {
+        disarmAutoplay();
         if (isPlaying) stop();
         else play(false);
       });
     }
 
-    return { primeContext, prepare, play, stop };
+    return { primeContext, prepare, play, stop, armAutoplay, disarmAutoplay };
   })();
 
   /* -------------------------------------------------------
@@ -1573,7 +1620,10 @@
 
     if (data.welcomeAudio) {
       welcomeAudio.prepare(data.welcomeAudio, data.welcomeAudioLoop);
-      if (!instant) {
+      if (instant) {
+        welcomeAudio.armAutoplay();
+        welcomeAudio.play(true);
+      } else {
         setTimeout(() => welcomeAudio.play(true), 460);
       }
     } else {
