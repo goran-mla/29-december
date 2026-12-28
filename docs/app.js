@@ -306,17 +306,22 @@
       } catch {
         // ignore
       }
-      if (!audioEl.src) {
-        audioEl.src = SILENT_WAV;
+      if (isPlaying) return;
+      if (mediaObjUrl) {
+        // Real audio is already decrypted — do not overwrite with silent WAV
+        return;
+      }
+      try {
+        if (audioEl.src !== SILENT_WAV) {
+          audioEl.src = SILENT_WAV;
+        }
+        audioEl.currentTime = 0;
         const p = audioEl.play();
         if (p && typeof p.then === "function") {
-          p.then(() => {
-            if (!isPlaying && audioEl.src === SILENT_WAV) {
-              audioEl.pause();
-              audioEl.currentTime = 0;
-            }
-          }).catch(() => {});
+          p.catch(() => {});
         }
+      } catch {
+        // ignore
       }
     }
 
@@ -330,6 +335,7 @@
     }
 
     audioEl.addEventListener("ended", () => {
+      if (audioEl.src === SILENT_WAV) return;
       if (!loopMode) {
         isPlaying = false;
         updateUi();
@@ -396,7 +402,9 @@
           return;
         }
       }
-      primeContext();
+      if (!mediaObjUrl) {
+        primeContext();
+      }
       play(true).then((started) => {
         if (started) disarmAutoplay();
       });
@@ -426,8 +434,49 @@
       updateUi();
     }
 
-    async function play(autoStart = false) {
-      if (!invitationData || !invitationData.welcomeAudio) return false;
+    function startElementPlayback(url, myToken, autoStart) {
+      pauseOtherMedia();
+      if (audioEl.src !== url) {
+        audioEl.src = url;
+      }
+      audioEl.loop = loopMode;
+      audioEl.volume = 0.92;
+      try {
+        const playPromise = audioEl.play();
+        return Promise.resolve(playPromise).then(
+          () => {
+            if (myToken !== playToken) {
+              audioEl.pause();
+              return false;
+            }
+            disarmAutoplay();
+            isPlaying = true;
+            updateUi();
+            return true;
+          },
+          () => {
+            if (autoStart) {
+              armAutoplay();
+            } else {
+              isPlaying = false;
+              updateUi();
+            }
+            return false;
+          }
+        );
+      } catch {
+        if (autoStart) {
+          armAutoplay();
+        } else {
+          isPlaying = false;
+          updateUi();
+        }
+        return Promise.resolve(false);
+      }
+    }
+
+    function play(autoStart = false) {
+      if (!invitationData || !invitationData.welcomeAudio) return Promise.resolve(false);
       const myToken = ++playToken;
       try {
         if ("audioSession" in navigator && navigator.audioSession) {
@@ -437,34 +486,15 @@
         // ignore
       }
 
-      const url = mediaObjUrl || (await prepare(invitationData.welcomeAudio, invitationData.welcomeAudioLoop));
-      if (!url || myToken !== playToken) return false;
+      // Synchronous path when audio blob is already decrypted (critical for iOS Safari gesture activation)
+      if (mediaObjUrl) {
+        return startElementPlayback(mediaObjUrl, myToken, autoStart);
+      }
 
-      pauseOtherMedia();
-      if (audioEl.src !== url) {
-        audioEl.src = url;
-      }
-      audioEl.loop = loopMode;
-      audioEl.volume = 0.92;
-      try {
-        await audioEl.play();
-        if (myToken !== playToken) {
-          audioEl.pause();
-          return false;
-        }
-        disarmAutoplay();
-        isPlaying = true;
-        updateUi();
-        return true;
-      } catch {
-        if (autoStart) {
-          armAutoplay();
-        } else {
-          isPlaying = false;
-          updateUi();
-        }
-        return false;
-      }
+      return prepare(invitationData.welcomeAudio, invitationData.welcomeAudioLoop).then((url) => {
+        if (!url || myToken !== playToken) return false;
+        return startElementPlayback(url, myToken, autoStart);
+      });
     }
 
     if (els.audioToggleBtn) {
@@ -1620,12 +1650,8 @@
 
     if (data.welcomeAudio) {
       welcomeAudio.prepare(data.welcomeAudio, data.welcomeAudioLoop);
-      if (instant) {
-        welcomeAudio.armAutoplay();
-        welcomeAudio.play(true);
-      } else {
-        setTimeout(() => welcomeAudio.play(true), 460);
-      }
+      welcomeAudio.armAutoplay();
+      welcomeAudio.play(true);
     } else {
       els.audioToggleBtn.hidden = true;
     }
